@@ -34,6 +34,8 @@ Options:
       --warn-only          Log findings in pre-start mode without blocking startup
       --interactive        Prompt [y/N] to override pre-start block in interactive terminals
       --cache / --no-cache Toggle mtime/size scan cache (auto-enabled by --pre-start)
+      --fix                Auto-upgrade vulnerable Maven/Gradle/TOML dependencies to patched versions
+      --dry-run            Preview dependency version upgrades without modifying files
       --no-color           Disable ANSI colors in terminal output
   -q, --quiet              Suppress stdout report when --output is set
   -v, --version            Show version
@@ -80,6 +82,22 @@ async function main() {
   if (!(config.quiet && config.output)) {
     const rendered = formatReport(result, config.format, { noColor: config.noColor });
     process.stdout.write(rendered);
+  }
+
+  if (result.fixes) {
+    const label = result.fixes.dryRun ? 'Planned upgrades (--dry-run)' : 'Applied dependency upgrades (--fix)';
+    const lines = [`\n${label}:`];
+    if (result.fixes.applied.length === 0) {
+      lines.push('  (no auto-fixable dependency upgrades found)');
+    } else {
+      for (const a of result.fixes.applied) {
+        lines.push(`  - ${a.file}: ${a.pkg} ${a.from} -> ${a.to} (${a.cves.join(', ') || a.ruleIds.join(', ')})`);
+      }
+    }
+    for (const s of result.fixes.skipped) {
+      lines.push(`  ! skipped ${s.file}: ${s.pkg} (${s.reason})`);
+    }
+    process.stderr.write(lines.join('\n') + '\n');
   }
 
   if (config.preStart && result.summary.cached) {

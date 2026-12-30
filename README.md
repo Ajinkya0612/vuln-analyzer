@@ -58,6 +58,23 @@ stmt.executeQuery("SELECT * FROM users WHERE id = '" + safeConstant + "'");
 
 See [`.vuln-analyzer.example.json`](./.vuln-analyzer.example.json) for configuring `ignore`, `disabledRules`, `failOn`, `scanners`, and org-specific `customRules`.
 
+## Auto-Upgrade Vulnerable Dependencies (`--fix` / `--dry-run`)
+
+Automatically bump vulnerable Java/Kotlin dependencies in `pom.xml` (inline versions & `<properties>`), `build.gradle` / `build.gradle.kts` (inline coordinates & version variables), and `gradle/libs.versions.toml` (direct strings, inline versions, & `version.ref` entries):
+
+```bash
+# Preview upgrades without modifying files
+node ./bin/vuln-analyzer.mjs . --dry-run
+
+# Apply upgrades to patched versions (never downgrades)
+node ./bin/vuln-analyzer.mjs . --fix
+
+# Combine with live OSV.dev advisories for latest fixed versions
+node ./bin/vuln-analyzer.mjs . --online --fix
+```
+
+> Note: `gradle.lockfile` is intentionally skipped — regenerate lockfiles with `./gradlew dependencies --write-locks` after upgrading.
+
 ## Run Before Local Application Startup (Pre-Start Guard)
 
 Wrap any local startup command so `vuln-analyzer` runs first (with automatic mtime/size caching for fast restarts):

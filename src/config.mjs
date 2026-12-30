@@ -53,6 +53,8 @@ export const DEFAULT_CONFIG = {
   interactive: false,
   useCache: false,
   exec: undefined,
+  fix: false,
+  dryRun: false,
 };
 
 export function normalizeSeverity(value, fallback = 'medium') {
@@ -157,6 +159,10 @@ export function parseArgs(argv) {
       args.useCache = true;
     } else if (token === '--no-cache') {
       args.useCache = false;
+    } else if (token === '--fix') {
+      args.fix = true;
+    } else if (token === '--dry-run') {
+      args.dryRun = true;
     } else if (token === '--exec') {
       args.exec = [argv[++i]];
     } else if (token.startsWith('--exec=')) {
@@ -263,5 +269,7 @@ export function resolveConfig(cliArgs = {}) {
     interactive: Boolean(cliArgs.interactive ?? fileCfg.interactive ?? false),
     useCache: Boolean(cliArgs.useCache ?? fileCfg.useCache ?? Boolean(cliArgs.preStart && cliArgs.useCache !== false)),
     exec: cliArgs.exec ?? fileCfg.exec,
+    fix: Boolean(cliArgs.fix ?? fileCfg.fix ?? false),
+    dryRun: Boolean(cliArgs.dryRun ?? false),
   };
 }

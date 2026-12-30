@@ -7,6 +7,7 @@ import { loadBaseline, applyBaseline, writeBaseline, dedupeAndSort } from './bas
 import { runSastEngine } from './engines/sast.mjs';
 import { runSecretsEngine } from './engines/secrets.mjs';
 import { runScaEngine } from './engines/sca.mjs';
+import { applyDependencyFixes } from './engines/sca-fixer.mjs';
 import { runExternalScanners } from './engines/orchestrator.mjs';
 import { runAiReview } from './engines/ai-review.mjs';
 import { formatTerminal } from './reporters/terminal.mjs';
@@ -51,7 +52,9 @@ export async function runScan(rawOptions = {}) {
   const { rootDir, files } = discoverFiles(config);
 
   // Fast cache check for local --pre-start restarts when nothing changed
-  const canUseCache = Boolean(config.useCache && !config.online && !config.aiReview && !config.writeBaseline);
+  const canUseCache = Boolean(
+    config.useCache && !config.online && !config.aiReview && !config.writeBaseline && !config.fix && !config.dryRun,
+  );
   let cacheDigest;
   if (canUseCache) {
     cacheDigest = computeFilesDigest(files, config);
@@ -142,6 +145,14 @@ export async function runScan(rawOptions = {}) {
     writeBaseline(outPath, findings);
   }
 
+  // Optional dependency auto-fix / dry-run upgrade
+  let remediationResult = null;
+  if (config.fix || config.dryRun) {
+    remediationResult = applyDependencyFixes(rootDir, findings, {
+      dryRun: Boolean(config.dryRun),
+    });
+  }
+
   // Optional baseline filtering
   let suppressedByBaseline = 0;
   if (config.baseline) {
@@ -179,6 +190,7 @@ export async function runScan(rawOptions = {}) {
       failedThreshold,
       failOn: config.failOn,
     },
+    ...(remediationResult ? { fixes: remediationResult } : {}),
     errors,
   };
 
