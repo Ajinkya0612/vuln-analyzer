@@ -1,0 +1,23 @@
+stages:
+  - security
+
+vuln_analyzer:
+  stage: security
+  image: node:22-alpine
+  variables:
+    FAIL_ON: "high"
+    SCANNERS: "builtin" # set to "auto" if semgrep/trivy/gitleaks/osv-scanner are in the image
+  script:
+    - node ./bin/vuln-analyzer.mjs . --format junit --output vuln-junit.xml --fail-on "$FAIL_ON" --scanners "$SCANNERS" --online
+    - node ./bin/vuln-analyzer.mjs . --format json --output vuln-report.json --fail-on none --scanners "$SCANNERS" --quiet
+  artifacts:
+    when: always
+    reports:
+      junit: vuln-junit.xml
+    paths:
+      - vuln-report.json
+      - vuln-junit.xml
+    expire_in: 14 days
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

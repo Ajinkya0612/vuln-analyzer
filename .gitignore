@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Scan reports & local caches
+vuln-report.sarif
+vuln-report.json
+vuln-summary.md
+vuln-junit.xml
+.vuln-analyzer-cache.json
+.vuln-analyzer-baseline.json
+
+# IDE
+.idea/
+.vscode/
+*.iml

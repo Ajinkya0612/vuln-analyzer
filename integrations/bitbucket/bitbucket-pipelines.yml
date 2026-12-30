@@ -1,0 +1,18 @@
+image: node:22-alpine
+
+pipelines:
+  default:
+    - step:
+        name: Java/Kotlin Vulnerability Analysis
+        script:
+          - node ./bin/vuln-analyzer.mjs . --format markdown --output vuln-report.md --fail-on none --quiet
+          - node ./bin/vuln-analyzer.mjs . --format junit --output test-reports/vuln-junit.xml --fail-on high --online
+        artifacts:
+          - vuln-report.md
+          - test-reports/vuln-junit.xml
+  pull-requests:
+    '**':
+      - step:
+          name: PR Diff Security Scan
+          script:
+            - node ./bin/vuln-analyzer.mjs . --diff origin/$BITBUCKET_PR_DESTINATION_BRANCH --format terminal --fail-on high --online

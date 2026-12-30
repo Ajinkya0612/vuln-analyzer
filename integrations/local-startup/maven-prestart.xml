@@ -1,0 +1,27 @@
+<!-- Add inside <build><plugins> in your pom.xml to run vuln-analyzer before local startup (`mvn spring-boot:run`). -->
+<!-- Skip temporarily with: mvn spring-boot:run -DskipVulnScan=true -->
+<plugin>
+  <groupId>org.codehaus.mojo</groupId>
+  <artifactId>exec-maven-plugin</artifactId>
+  <version>3.5.0</version>
+  <executions>
+    <execution>
+      <id>vuln-analyzer-pre-start</id>
+      <phase>validate</phase>
+      <goals>
+        <goal>exec</goal>
+      </goals>
+      <configuration>
+        <skip>${skipVulnScan}</skip>
+        <executable>node</executable>
+        <arguments>
+          <argument>${project.basedir}/tools/vuln-analyzer/bin/vuln-analyzer.mjs</argument>
+          <argument>${project.basedir}</argument>
+          <argument>--pre-start</argument>
+          <argument>--fail-on</argument>
+          <argument>high</argument>
+        </arguments>
+      </configuration>
+    </execution>
+  </executions>
+</plugin>

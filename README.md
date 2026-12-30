@@ -1,0 +1,110 @@
+# vuln-analyzer
+
+Zero-dependency **Java / Kotlin** vulnerability analyzer built for easy integration across work repositories and CI/CD pipelines.
+
+## What It Checks
+
+| Engine | Coverage | Requires External Binary? |
+| :--- | :--- | :--- |
+| **Built-in SAST** | 30+ Java, Kotlin, Spring Boot, Android, XML & YAML rules (SQLi, Command Injection, JNDI/Log4Shell, SpEL, LDAP, XPath, Deserialization, Jackson/SnakeYAML/XStream, XXE, Zip Slip, Path Traversal, SSRF, Weak Crypto/Hash/PRNG, TrustAll TLS, CSRF/CORS/Actuator, JWT, XSS, Open Redirect, WebView) + custom JSON rules | No |
+| **Built-in Secrets** | Cloud/API keys (AWS, GitHub, GitLab, GCP, Slack, Stripe, OpenAI/Anthropic, SendGrid), private keys, JDBC URLs with embedded passwords, high-entropy generic secrets — with automatic redaction | No |
+| **Built-in SCA** | Parses Maven (`pom.xml` with `<properties>` resolution), Gradle (`build.gradle`, `build.gradle.kts`, `gradle.lockfile`), and Version Catalogs (`libs.versions.toml`). Offline curated Java/Kotlin CVE database included | No |
+| **Live OSV.dev API** | `--online` batches all Maven/Gradle dependencies against `api.osv.dev` for up-to-date CVE coverage | No (uses HTTPS) |
+| **OSS Orchestrator** | Auto-detects and merges findings from `semgrep`, `gitleaks`, `trivy`, and `osv-scanner` when installed (`--scanners auto`) | Optional |
+| **AI Diff Review** | `--ai-review` sends git diff + finding digest to OpenAI, Anthropic, or Gemini (via env var) to catch business-logic/authz issues | Optional (API key) |
+
+## Quick Start
+
+Requires **Node.js 20+** (no `npm install` needed).
+
+```bash
+# Scan the current repo
+node ./bin/vuln-analyzer.mjs .
+
+# Scan the bundled vulnerable Java/Kotlin example
+npm run scan:example
+
+# Generate SARIF for GitHub Code Scanning / Azure DevOps
+node ./bin/vuln-analyzer.mjs . --format sarif --output vuln-report.sarif --online
+
+# Generate Markdown summary for PR comments
+node ./bin/vuln-analyzer.mjs . --format markdown --output vuln-summary.md
+
+# Scan only changed files (fast PR / pre-commit mode)
+node ./bin/vuln-analyzer.mjs . --diff origin/main --fail-on high
+
+# Create a starter .vuln-analyzer.json config in a repo
+node ./bin/vuln-analyzer.mjs /path/to/repo --init
+```
+
+## Baseline Workflow (Adopt on Legacy Repos Without Breaking CI)
+
+```bash
+# 1. Snapshot existing debt
+node ./bin/vuln-analyzer.mjs . --write-baseline .vuln-analyzer-baseline.json --fail-on none
+
+# 2. Gate CI on NEW vulnerabilities only
+node ./bin/vuln-analyzer.mjs . --baseline .vuln-analyzer-baseline.json --fail-on high
+```
+
+## Inline Suppression
+
+```java
+// vuln-analyzer-ignore: JAVA-SQLI-001
+stmt.executeQuery("SELECT * FROM users WHERE id = '" + safeConstant + "'");
+```
+
+## Custom Rules (`.vuln-analyzer.json`)
+
+See [`.vuln-analyzer.example.json`](./.vuln-analyzer.example.json) for configuring `ignore`, `disabledRules`, `failOn`, `scanners`, and org-specific `customRules`.
+
+## Run Before Local Application Startup (Pre-Start Guard)
+
+Wrap any local startup command so `vuln-analyzer` runs first (with automatic mtime/size caching for fast restarts):
+
+```bash
+# Block local startup on High/Critical findings
+node ./bin/vuln-analyzer.mjs . --pre-start --fail-on high -- ./gradlew bootRun
+node ./bin/vuln-analyzer.mjs . --pre-start --exec "mvn spring-boot:run"
+
+# Warn without blocking startup during debugging
+node ./bin/vuln-analyzer.mjs . --pre-start --warn-only -- ./gradlew bootRun
+
+# Prompt [y/N] interactively when findings exceed threshold
+node ./bin/vuln-analyzer.mjs . --pre-start --interactive -- ./gradlew bootRun
+
+# Force a fresh scan (skip cache)
+node ./bin/vuln-analyzer.mjs . --pre-start --no-cache -- ./gradlew bootRun
+```
+
+Ready-to-drop-in local startup integrations:
+- **Gradle (Kotlin DSL)**: [`integrations/local-startup/gradle-prestart.gradle.kts`](./integrations/local-startup/gradle-prestart.gradle.kts)
+- **Gradle (Groovy DSL)**: [`integrations/local-startup/gradle-prestart.gradle`](./integrations/local-startup/gradle-prestart.gradle)
+- **Maven (`pom.xml`)**: [`integrations/local-startup/maven-prestart.xml`](./integrations/local-startup/maven-prestart.xml)
+- **IntelliJ IDEA / Android Studio**: [`integrations/local-startup/intellij-guide.md`](./integrations/local-startup/intellij-guide.md)
+
+## CI/CD Integrations
+
+Ready-to-use templates are included for every platform:
+
+- **GitHub Actions**: [`integrations/github/vuln-analyzer.yml`](./integrations/github/vuln-analyzer.yml) + reusable [`action.yml`](./action.yml)
+- **GitLab CI**: [`integrations/gitlab/.gitlab-ci.yml`](./integrations/gitlab/.gitlab-ci.yml)
+- **Azure DevOps**: [`integrations/azure-devops/azure-pipelines.yml`](./integrations/azure-devops/azure-pipelines.yml)
+- **Bitbucket Pipelines**: [`integrations/bitbucket/bitbucket-pipelines.yml`](./integrations/bitbucket/bitbucket-pipelines.yml)
+- **Pre-commit Hook**: [`integrations/pre-commit/.pre-commit-hooks.yaml`](./integrations/pre-commit/.pre-commit-hooks.yaml) or run:
+  ```bash
+  node ./integrations/pre-commit/install-hook.mjs /path/to/your/work-repo
+  ```
+
+## Optional AI Review Environment Variables
+
+Pass `--ai-review` with any one of:
+- `OPENAI_API_KEY` (optional: `OPENAI_BASE_URL`, `OPENAI_MODEL`)
+- `ANTHROPIC_API_KEY` (optional: `ANTHROPIC_MODEL`)
+- `GEMINI_API_KEY` or `GOOGLE_API_KEY` (optional: `GEMINI_MODEL`)
+
+## Running Tests
+
+```bash
+npm test
+```

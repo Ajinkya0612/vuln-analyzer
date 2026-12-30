@@ -1,0 +1,62 @@
+name: Security Vulnerability Scan
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 3 * * 1' # Weekly full scan
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+
+jobs:
+  vuln-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Option A: if vuln-analyzer is vendored/copied into .ci/vuln-analyzer or checked out as a reusable repo
+      - name: Run SARIF scan (Code Scanning)
+        id: scan
+        continue-on-error: true
+        run: |
+          node ./bin/vuln-analyzer.mjs . \
+            --format sarif \
+            --output vuln-report.sarif \
+            --scanners auto \
+            --online \
+            --fail-on high
+
+      - name: Generate Markdown PR summary
+        if: always()
+        run: |
+          node ./bin/vuln-analyzer.mjs . \
+            --format markdown \
+            --output vuln-summary.md \
+            --fail-on none \
+            --quiet
+          cat vuln-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SARIF to GitHub Security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: vuln-report.sarif
+
+      - name: Enforce security gate
+        if: steps.scan.outcome == 'failure'
+        run: |
+          echo "Security gate failed: vulnerabilities found at or above threshold."
+          exit 1

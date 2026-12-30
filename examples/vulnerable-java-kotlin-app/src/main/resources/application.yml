@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://db.internal:5432/app?user=admin&password=SampleDbPassword987!
+  jpa:
+    show-sql: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+
+# Placeholder test value for secret scanner demo (not a real credential)
+app:
+  aws-key: AKIAIOSFODNN7EXAMPLE
+  safe-placeholder: ${APP_API_SECRET}

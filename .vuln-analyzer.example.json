@@ -1,0 +1,27 @@
+{
+  "format": "terminal",
+  "failOn": "high",
+  "scanners": ["builtin"],
+  "online": false,
+  "aiReview": false,
+  "aiProvider": "auto",
+  "includeTests": false,
+  "ignore": [
+    "**/generated/**",
+    "**/build/**",
+    "**/target/**"
+  ],
+  "disabledRules": [],
+  "customRules": [
+    {
+      "id": "CORP-AUTH-001",
+      "title": "Internal endpoint missing authentication annotation",
+      "description": "Avoid using @PermitAll on internal admin controllers.",
+      "severity": "high",
+      "pattern": "@PermitAll",
+      "languages": ["java", "kotlin"],
+      "cwe": ["CWE-862"],
+      "remediation": "Require explicit role-based access with @PreAuthorize(\"hasRole('ADMIN')\")."
+    }
+  ]
+}

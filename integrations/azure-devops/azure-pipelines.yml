@@ -1,0 +1,44 @@
+trigger:
+  - main
+
+pr:
+  - main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+  - task: NodeTool@0
+    inputs:
+      versionSpec: '22.x'
+    displayName: 'Install Node.js 22'
+
+  - script: |
+      node ./bin/vuln-analyzer.mjs . \
+        --format sarif \
+        --output $(Build.ArtifactStagingDirectory)/vuln-report.sarif \
+        --scanners builtin \
+        --online \
+        --fail-on high
+    displayName: 'Run vuln-analyzer (SARIF)'
+    continueOnError: true
+
+  - script: |
+      node ./bin/vuln-analyzer.mjs . \
+        --format junit \
+        --output $(Build.ArtifactStagingDirectory)/vuln-junit.xml \
+        --fail-on high
+    displayName: 'Run vuln-analyzer (JUnit gate)'
+
+  - task: PublishTestResults@2
+    condition: always()
+    inputs:
+      testResultsFormat: 'JUnit'
+      testResultsFiles: '$(Build.ArtifactStagingDirectory)/vuln-junit.xml'
+      testRunTitle: 'Vulnerability Analyzer'
+
+  - task: PublishBuildArtifacts@1
+    condition: always()
+    inputs:
+      PathtoPublish: '$(Build.ArtifactStagingDirectory)/vuln-report.sarif'
+      ArtifactName: 'CodeAnalysisLogs'

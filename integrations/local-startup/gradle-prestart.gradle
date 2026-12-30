@@ -1,0 +1,16 @@
+// Add to your build.gradle (Groovy DSL) to run vuln-analyzer automatically before local startup.
+
+def vulnAnalyzerBin = findProperty('vulnAnalyzerBin')
+    ?: System.getenv('VULN_ANALYZER_BIN')
+    ?: "${rootDir}/tools/vuln-analyzer/bin/vuln-analyzer.mjs"
+
+tasks.register('vulnPreStart', Exec) {
+    group = 'verification'
+    description = 'Run vulnerability analyzer before starting the application locally'
+    commandLine 'node', vulnAnalyzerBin, rootDir.absolutePath, '--pre-start', '--fail-on', (findProperty('vulnFailOn') ?: 'high')
+    onlyIf { findProperty('skipVulnScan') != 'true' }
+}
+
+tasks.matching { it.name == 'bootRun' || it.name == 'run' }.configureEach {
+    dependsOn('vulnPreStart')
+}

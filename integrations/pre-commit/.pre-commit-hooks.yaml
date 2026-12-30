@@ -1,0 +1,8 @@
+- id: vuln-analyzer
+  name: Java/Kotlin Vulnerability Analyzer
+  description: Scans staged/changed Java, Kotlin, Gradle, Maven, and config files for SAST, SCA, and secrets.
+  entry: vuln-analyzer
+  language: node
+  args: ['.', '--diff', '--fail-on', 'high']
+  pass_filenames: false
+  types_or: [java, kotlin, xml, yaml, properties, toml]

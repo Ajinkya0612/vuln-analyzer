@@ -1,0 +1,34 @@
+{
+  "name": "@work/vuln-analyzer",
+  "version": "1.0.0",
+  "description": "Zero-dependency Java/Kotlin vulnerability analyzer combining SAST, SCA (Maven/Gradle + OSV), secrets detection, optional OSS scanner orchestration, and optional LLM triage with SARIF/Markdown/JUnit reporting.",
+  "type": "module",
+  "bin": {
+    "vuln-analyzer": "./bin/vuln-analyzer.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node ./bin/vuln-analyzer.mjs",
+    "test": "node --test",
+    "scan:example": "node ./bin/vuln-analyzer.mjs ./examples/vulnerable-java-kotlin-app --format terminal"
+  },
+  "keywords": [
+    "security",
+    "vulnerability",
+    "sast",
+    "sca",
+    "secrets",
+    "sarif",
+    "java",
+    "kotlin",
+    "maven",
+    "gradle",
+    "devsecops"
+  ],
+  "license": "MIT"
+}

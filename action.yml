@@ -1,0 +1,54 @@
+name: 'Java/Kotlin Vulnerability Analyzer'
+description: 'Runs SAST, SCA (Maven/Gradle + optional OSV), secrets detection, optional OSS scanners, and optional AI diff review.'
+inputs:
+  target:
+    description: 'Directory or file to scan'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Severity threshold to fail CI (critical, high, medium, low, info, none)'
+    required: false
+    default: 'high'
+  format:
+    description: 'Report format (terminal, json, sarif, markdown, junit)'
+    required: false
+    default: 'sarif'
+  output:
+    description: 'Output file path'
+    required: false
+    default: 'vuln-report.sarif'
+  scanners:
+    description: 'Comma-separated scanners (builtin, semgrep, gitleaks, trivy, osv, auto)'
+    required: false
+    default: 'builtin'
+  online:
+    description: 'Query live OSV.dev API for dependency vulnerabilities'
+    required: false
+    default: 'false'
+  baseline:
+    description: 'Optional baseline JSON file path'
+    required: false
+    default: ''
+  ai-review:
+    description: 'Enable optional LLM contextual diff review'
+    required: false
+    default: 'false'
+outputs:
+  report-path:
+    description: 'Path to the generated report file'
+    value: ${{ inputs.output }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Run vuln-analyzer
+      shell: bash
+      run: |
+        ARGS=("${{ inputs.target }}" "--format" "${{ inputs.format }}" "--output" "${{ inputs.output }}" "--fail-on" "${{ inputs.fail-on }}" "--scanners" "${{ inputs.scanners }}")
+        if [ "${{ inputs.online }}" = "true" ]; then ARGS+=("--online"); fi
+        if [ "${{ inputs.ai-review }}" = "true" ]; then ARGS+=("--ai-review"); fi
+        if [ -n "${{ inputs.baseline }}" ]; then ARGS+=("--baseline" "${{ inputs.baseline }}"); fi
+        node "${{ github.action_path }}/bin/vuln-analyzer.mjs" "${ARGS[@]}"
