@@ -25,6 +25,10 @@ fs.copyFileSync(
   path.join(rootDir, 'src', 'engines', 'sca-advisories.mjs'),
   path.join(rulesOut, 'sca-advisories.js'),
 );
+fs.copyFileSync(
+  path.join(rootDir, 'src', 'engines', 'cyberflow-rules.mjs'),
+  path.join(rulesOut, 'cyberflow-rules.js'),
+);
 
 // Prevent Jekyll processing on GitHub Pages
 fs.writeFileSync(path.join(outDir, '.nojekyll'), '', 'utf8');

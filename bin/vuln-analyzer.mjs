@@ -14,10 +14,16 @@ Usage:
   vuln-analyzer [target] [options]
 
 Options:
-  -f, --format <fmt>       Output format: terminal | json | sarif | markdown | junit (default: terminal)
+  -f, --format <fmt>       Output format: terminal | json | sarif | markdown | junit | cyclonedx (default: terminal)
   -o, --output <path>      Write formatted report to file
       --fail-on <sev>      Fail (exit 1) at or above: critical | high | medium | low | info | none (default: high)
-      --scanners <list>    Comma-separated: builtin, sast, secrets, sca, semgrep, gitleaks, trivy, osv, auto, all
+      --scanners <list>    Comma-separated: builtin, sast, secrets, sca, cyberflow, nexus, semgrep, gitleaks, trivy, osv, auto, all
+      --cyberflow          Run full Cyberflow staged flow (API rules + secrets + SCA/Nexus + risk grade)
+      --check-licenses     Check Maven pom.xml <licenses> against Nexus policy (deny GPL/AGPL/SSPL)
+      --import-nexus <f>   Import Sonatype Nexus IQ policy evaluation JSON report
+      --import-cyberflow <f> Import Cyberflow JSON or SARIF 2.1.0 scan report
+      --nexus-url <url>    Private Sonatype Nexus Repository base URL (or NEXUS_URL env)
+      --nexus-repo <name>  Nexus Maven repository name (default: maven-public)
       --online             Query live OSV.dev API for Maven/Gradle dependency CVEs
       --ai-review          Run optional LLM contextual review on git diff (uses OPENAI/ANTHROPIC/GEMINI env key)
       --ai-provider <p>    AI provider: auto | openai | anthropic | gemini (default: auto)
@@ -78,10 +84,10 @@ async function main() {
     return;
   }
 
-  const { result, config } = await runScan(args);
+  const { result, config, files } = await runScan(args);
 
   if (!(config.quiet && config.output)) {
-    const rendered = formatReport(result, config.format, { noColor: config.noColor });
+    const rendered = formatReport(result, config.format, { noColor: config.noColor, files });
     process.stdout.write(rendered);
   }
 

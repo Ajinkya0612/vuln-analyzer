@@ -63,6 +63,14 @@ export function formatTerminal(result, { noColor = false } = {}) {
     lines.push('');
   }
 
+  if (result.cyberflow) {
+    lines.push(c(COLORS.bold, `Cyberflow Risk Score: ${result.cyberflow.riskScore}/100 (Grade ${result.cyberflow.grade})`));
+    for (const st of Object.values(result.cyberflow.stages)) {
+      lines.push(`  - ${st.label}: ${st.count} finding(s)${st.highest !== 'none' ? ` [max: ${st.highest.toUpperCase()}]` : ''}`);
+    }
+    lines.push('');
+  }
+
   lines.push(c(COLORS.bold, 'Summary'));
   lines.push(
     `  Total: ${summary.total}  |  ` +

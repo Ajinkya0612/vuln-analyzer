@@ -1,5 +1,8 @@
 import { SAST_RULES } from './rules/sast-rules.js';
+import { CYBERFLOW_RULES } from './rules/cyberflow-rules.js';
 import { compareVersions, matchOfflineAdvisories } from './rules/sca-advisories.js';
+
+const ALL_STATIC_RULES = [...SAST_RULES, ...CYBERFLOW_RULES];
 
 export const TOOL_NAME = 'vuln-analyzer';
 export const TOOL_VERSION = '1.0.0';
@@ -395,8 +398,8 @@ export async function scanFilesInBrowser(fileItems, { online = false } = {}) {
     const sastLang = getSastLang(kind);
     const lines = item.content.split(/\r?\n/);
 
-    // 1. SAST
-    for (const rule of SAST_RULES) {
+    // 1. SAST + Cyberflow OWASP API / Spring / Container rules
+    for (const rule of ALL_STATIC_RULES) {
       if (rule.languages && !rule.languages.includes('all') && !rule.languages.includes(sastLang)) continue;
       if (rule.requireFileMatch && !rule.requireFileMatch.test(item.content)) continue;
       if (rule.excludeFileMatch && rule.excludeFileMatch.test(item.content)) continue;
@@ -410,7 +413,7 @@ export async function scanFilesInBrowser(fileItems, { online = false } = {}) {
           description: rule.description,
           severity: rule.severity,
           category: 'sast',
-          engine: 'builtin-sast',
+          engine: rule.id.startsWith('CF-') ? 'cyberflow-rules' : 'builtin-sast',
           file: item.name,
           line: i + 1,
           snippet: lines[i].trim().slice(0, 220),
@@ -456,7 +459,37 @@ export async function scanFilesInBrowser(fileItems, { online = false } = {}) {
       }
     }
 
-    // 3. SCA Extraction
+    // 3b. Nexus license policy check on pom.xml
+    if (kind === 'pom') {
+      const denied = ['AGPL', 'SSPL', 'GPL-3', 'GPL-2', 'GPL'];
+      const warn = ['LGPL', 'MPL', 'CPL', 'EPL'];
+      for (const blk of item.content.matchAll(/<license>([\s\S]*?)<\/license>/g)) {
+        const nm = blk[1].match(/<name>([^<]+)<\/name>/);
+        if (!nm) continue;
+        const lic = nm[1].trim();
+        const up = lic.toUpperCase();
+        const matchesToken = (tok) => new RegExp(`(?:^|[^A-Z])${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(up);
+        const isWarn = warn.some(matchesToken);
+        const isDeny = !isWarn && (denied.some(matchesToken) || up.includes('GENERAL PUBLIC LICENSE'));
+        if (!isDeny && !isWarn) continue;
+        findings.push({
+          ruleId: isDeny ? 'NEXUS-LICENSE-DENY' : 'NEXUS-LICENSE-WARN',
+          title: `Restricted open-source license declared: ${lic}`,
+          description: `Nexus license policy flagged "${lic}".`,
+          severity: isDeny ? 'high' : 'low',
+          category: 'sca',
+          engine: 'nexus-policy',
+          file: item.name,
+          line: item.content.slice(0, blk.index).split(/\r?\n/).length,
+          snippet: `<name>${lic}</name>`,
+          cwe: [],
+          cve: [],
+          remediation: 'Confirm license compatibility with Legal or switch to MIT/Apache-2.0/BSD.',
+        });
+      }
+    }
+
+    // 4. SCA Extraction
     let deps = [];
     if (kind === 'pom') deps = parsePomDeps(item.content, item.name);
     else if (kind === 'gradle') deps = parseGradleDeps(item.content, item.name);
@@ -506,11 +539,22 @@ export async function scanFilesInBrowser(fileItems, { online = false } = {}) {
   );
 
   const bySeverity = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
-  for (const f of sorted) bySeverity[f.severity] = (bySeverity[f.severity] || 0) + 1;
+  const weights = { critical: 25, high: 12, medium: 5, low: 2, info: 0 };
+  let weighted = 0;
+  for (const f of sorted) {
+    bySeverity[f.severity] = (bySeverity[f.severity] || 0) + 1;
+    weighted += weights[f.severity] || 0;
+  }
+  const riskScore = Math.min(100, weighted);
 
   return {
     tool: { name: TOOL_NAME, version: TOOL_VERSION },
     findings: sorted,
+    dependencies: allDeps,
+    cyberflow: {
+      riskScore,
+      grade: riskScore === 0 ? 'A' : riskScore < 20 ? 'B' : riskScore < 45 ? 'C' : riskScore < 75 ? 'D' : 'F',
+    },
     summary: {
       total: sorted.length,
       bySeverity,
@@ -675,6 +719,46 @@ export function exportSarif(result) {
           })),
         },
       ],
+    },
+    null,
+    2,
+  );
+}
+
+export function exportCycloneDx(result) {
+  const seen = new Set();
+  const components = [];
+  for (const d of result.dependencies || []) {
+    const purl = `pkg:maven/${d.groupId}/${d.artifactId}@${d.version}`;
+    if (seen.has(purl)) continue;
+    seen.add(purl);
+    components.push({
+      type: 'library',
+      group: d.groupId,
+      name: d.artifactId,
+      version: d.version,
+      purl,
+      'bom-ref': purl,
+    });
+  }
+  return JSON.stringify(
+    {
+      bomFormat: 'CycloneDX',
+      specVersion: '1.5',
+      version: 1,
+      metadata: {
+        timestamp: new Date().toISOString(),
+        tools: [{ vendor: 'vuln-analyzer', name: TOOL_NAME, version: TOOL_VERSION }],
+      },
+      components,
+      vulnerabilities: (result.findings || [])
+        .filter((f) => f.category === 'sca')
+        .map((f) => ({
+          id: f.cve?.[0] || f.ruleId,
+          ratings: [{ severity: f.severity }],
+          description: f.title,
+          recommendation: f.remediation,
+        })),
     },
     null,
     2,

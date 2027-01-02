@@ -1,4 +1,4 @@
-import { scanFilesInBrowser, exportSarif, exportMarkdown } from './browser-scanner.js';
+import { scanFilesInBrowser, exportSarif, exportMarkdown, exportCycloneDx } from './browser-scanner.js';
 import {
   parseGitHubRepoUrl,
   fetchGitHubRepoFiles,
@@ -192,6 +192,7 @@ const els = {
   exportJson: document.getElementById('exportJson'),
   exportSarif: document.getElementById('exportSarif'),
   exportMd: document.getElementById('exportMd'),
+  exportSbom: document.getElementById('exportSbom'),
   countCritical: document.getElementById('countCritical'),
   countHigh: document.getElementById('countHigh'),
   countMedium: document.getElementById('countMedium'),
@@ -236,7 +237,7 @@ function displayResult(result, label) {
   els.countMedium.textContent = s.bySeverity.medium;
   els.countLow.textContent = s.bySeverity.low;
   els.countTotal.textContent = s.total;
-  els.metaLine.textContent = `${label ? `${label} · ` : ''}Scanned ${s.filesScanned} file(s) and ${s.dependenciesScanned} dependency declaration(s) in ${s.durationMs}ms.${result.autoFixedCount ? ` (${result.autoFixedCount} version-only finding(s) queued in Auto-Fix tab)` : ''}`;
+  els.metaLine.textContent = `${label ? `${label} · ` : ''}Scanned ${s.filesScanned} file(s) and ${s.dependenciesScanned} dependency declaration(s) in ${s.durationMs}ms.${result.cyberflow ? ` · Cyberflow Risk: ${result.cyberflow.riskScore}/100 (${result.cyberflow.grade})` : ''}${result.autoFixedCount ? ` · ${result.autoFixedCount} version-only finding(s) queued in Auto-Fix tab` : ''}`;
 
   if (result.warnings?.length > 0) {
     els.warningBanner.textContent = result.warnings.join(' ');
@@ -248,6 +249,7 @@ function displayResult(result, label) {
   els.exportJson.disabled = false;
   els.exportSarif.disabled = false;
   els.exportMd.disabled = false;
+  if (els.exportSbom) els.exportSbom.disabled = false;
 
   renderFindings();
   renderFixes();
@@ -817,6 +819,7 @@ els.categoryFilter.addEventListener('change', renderFindings);
 els.exportJson.addEventListener('click', () => lastResult && downloadFile('vuln-report.json', JSON.stringify(lastResult, null, 2), 'application/json'));
 els.exportSarif.addEventListener('click', () => lastResult && downloadFile('vuln-report.sarif', exportSarif(lastResult), 'application/json'));
 els.exportMd.addEventListener('click', () => lastResult && downloadFile('vuln-report.md', exportMarkdown(lastResult), 'text/markdown'));
+els.exportSbom?.addEventListener('click', () => lastResult && downloadFile('bom.cyclonedx.json', exportCycloneDx(lastResult), 'application/json'));
 
 // Initial render
 els.codeInput.value = SAMPLES.java.content;

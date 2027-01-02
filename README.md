@@ -67,6 +67,29 @@ stmt.executeQuery("SELECT * FROM users WHERE id = '" + safeConstant + "'");
 
 See [`.vuln-analyzer.example.json`](./.vuln-analyzer.example.json) for configuring `ignore`, `disabledRules`, `failOn`, `scanners`, and org-specific `customRules`.
 
+## Cyberflow Scan & Sonatype Nexus Support
+
+Both **Cyberflow Scan** flows and **Sonatype Nexus** (IQ/Lifecycle/Repository) integrations are built in:
+
+```bash
+# Run the full Cyberflow staged flow (API/Spring/Container rules + secrets + SCA/Nexus + 0-100 risk grade)
+node ./bin/vuln-analyzer.mjs . --cyberflow
+
+# Check OSS license policies (flags GPL/AGPL/SSPL) + transitive maven-dependency-tree.txt / gradle-dependencies.txt
+node ./bin/vuln-analyzer.mjs . --check-licenses
+
+# Export a CycloneDX 1.5 JSON SBOM for Sonatype Nexus IQ / Dependency-Track
+node ./bin/vuln-analyzer.mjs . --format cyclonedx --output bom.cyclonedx.json
+
+# Import existing Nexus IQ or Cyberflow JSON/SARIF reports (and optionally auto-fix bumped versions!)
+node ./bin/vuln-analyzer.mjs . --import-nexus nexus-iq.json --import-cyberflow cyberflow.json --auto-fix-versions
+
+# Optional private Nexus Maven repository env vars
+# NEXUS_URL=https://nexus.company.com  NEXUS_REPO=maven-public  NEXUS_USER=...  NEXUS_TOKEN=...
+```
+
+The live Web UI also runs **Cyberflow rules**, **Nexus license checks**, displays the **Cyberflow Risk Score**, and offers a one-click **CycloneDX** SBOM download button.
+
 ## Auto-Upgrade Vulnerable Dependencies (`--fix` / `--dry-run`)
 
 Automatically bump vulnerable Java/Kotlin dependencies in `pom.xml` (inline versions & `<properties>`), `build.gradle` / `build.gradle.kts` (inline coordinates & version variables), and `gradle/libs.versions.toml` (direct strings, inline versions, & `version.ref` entries):

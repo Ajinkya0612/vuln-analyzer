@@ -8,6 +8,8 @@ import { runSastEngine } from './engines/sast.mjs';
 import { runSecretsEngine } from './engines/secrets.mjs';
 import { runScaEngine } from './engines/sca.mjs';
 import { applyDependencyFixes } from './engines/sca-fixer.mjs';
+import { runCyberflowRulePack, importCyberflowReport, computeCyberflowSummary } from './engines/cyberflow.mjs';
+import { runLicenseChecks, runTransitiveSca, importNexusIqReport } from './engines/nexus.mjs';
 import { runExternalScanners } from './engines/orchestrator.mjs';
 import { runAiReview } from './engines/ai-review.mjs';
 import { formatTerminal } from './reporters/terminal.mjs';
@@ -15,6 +17,7 @@ import { formatJson } from './reporters/json.mjs';
 import { formatSarif } from './reporters/sarif.mjs';
 import { formatMarkdown } from './reporters/markdown.mjs';
 import { formatJunit } from './reporters/junit.mjs';
+import { formatCycloneDx } from './reporters/cyclonedx.mjs';
 import { computeFilesDigest, readCache, writeCache } from './prestart.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,6 +36,8 @@ export function formatReport(result, format = 'terminal', options = {}) {
       return formatMarkdown(result);
     case 'junit':
       return formatJunit(result);
+    case 'cyclonedx':
+      return formatCycloneDx(result, options.files || []);
     case 'terminal':
     default:
       return formatTerminal(result, options);
@@ -59,7 +64,9 @@ export async function runScan(rawOptions = {}) {
       !config.writeBaseline &&
       !config.fix &&
       !config.dryRun &&
-      !config.autoFixVersions,
+      !config.autoFixVersions &&
+      !config.importNexus &&
+      !config.importCyberflow,
   );
   let cacheDigest;
   if (canUseCache) {
@@ -96,11 +103,19 @@ export async function runScan(rawOptions = {}) {
   const wantBuiltin =
     config.scanners.includes('builtin') ||
     config.scanners.includes('all') ||
-    config.scanners.includes('auto');
+    config.scanners.includes('auto') ||
+    config.cyberflow;
 
   const wantSast = wantBuiltin || config.scanners.includes('sast');
   const wantSecrets = wantBuiltin || config.scanners.includes('secrets');
-  const wantSca = wantBuiltin || config.scanners.includes('sca');
+  const wantSca = wantBuiltin || config.scanners.includes('sca') || config.scanners.includes('nexus');
+  const wantCyberflow =
+    config.cyberflow || config.scanners.includes('cyberflow') || config.scanners.includes('all');
+  const wantNexus =
+    config.checkLicenses ||
+    config.cyberflow ||
+    config.scanners.includes('nexus') ||
+    config.scanners.includes('all');
 
   if (wantSast) {
     allFindings.push(...runSastEngine(files, config));
@@ -118,6 +133,41 @@ export async function runScan(rawOptions = {}) {
     dependenciesScanned = scaRes.dependenciesScanned;
     enginesRun.push(config.online ? 'builtin-sca+osv-api' : 'builtin-sca');
     errors.push(...scaRes.errors);
+  }
+
+  // Cyberflow extended OWASP API / Spring / Container rule pack
+  if (wantCyberflow) {
+    allFindings.push(...runCyberflowRulePack(files, config));
+    enginesRun.push('cyberflow-rules');
+  }
+
+  // Nexus policy checks (OSS licenses + transitive dependency trees)
+  if (wantNexus) {
+    const licFindings = runLicenseChecks(files, config);
+    const transRes = runTransitiveSca(files);
+    allFindings.push(...licFindings, ...transRes.findings);
+    dependenciesScanned += transRes.count;
+    enginesRun.push('nexus-policy');
+  }
+
+  // Optional imported Nexus IQ JSON report
+  if (config.importNexus) {
+    try {
+      allFindings.push(...importNexusIqReport(config.importNexus));
+      enginesRun.push('nexus-iq-import');
+    } catch (err) {
+      errors.push({ engine: 'nexus-iq-import', message: err.message });
+    }
+  }
+
+  // Optional imported Cyberflow JSON / SARIF report
+  if (config.importCyberflow) {
+    try {
+      allFindings.push(...importCyberflowReport(config.importCyberflow));
+      enginesRun.push('cyberflow-import');
+    } catch (err) {
+      errors.push({ engine: 'cyberflow-import', message: err.message });
+    }
   }
 
   // Optional external OSS scanners (semgrep, gitleaks, trivy, osv-scanner)
@@ -191,6 +241,8 @@ export async function runScan(rawOptions = {}) {
   }
 
   const failedThreshold = findings.some((f) => meetsThreshold(f.severity, config.failOn));
+  const cyberflowSummary =
+    wantCyberflow || config.importCyberflow ? computeCyberflowSummary(findings) : undefined;
 
   const result = {
     tool: { name: TOOL_NAME, version: TOOL_VERSION },
@@ -210,6 +262,7 @@ export async function runScan(rawOptions = {}) {
       failedThreshold,
       failOn: config.failOn,
     },
+    ...(cyberflowSummary ? { cyberflow: cyberflowSummary } : {}),
     ...(remediationResult ? { fixes: remediationResult } : {}),
     errors,
   };
@@ -221,8 +274,8 @@ export async function runScan(rawOptions = {}) {
   if (config.output) {
     const outPath = path.resolve(config.output);
     fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, formatReport(result, config.format, { noColor: true }), 'utf8');
+    fs.writeFileSync(outPath, formatReport(result, config.format, { noColor: true, files }), 'utf8');
   }
 
-  return { result, config };
+  return { result, config, files };
 }

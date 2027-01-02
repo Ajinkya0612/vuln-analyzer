@@ -74,6 +74,7 @@ export function isScannableFile(filePath) {
   const base = path.basename(filePath);
   if (TEXT_FILENAMES.has(base)) return true;
   if (base.startsWith('.env.')) return true;
+  if (/(dependency-tree|dependencies)\.txt$/i.test(base)) return true;
   const ext = path.extname(base).toLowerCase();
   if (BINARY_EXTENSIONS.has(ext)) return false;
   return SCANNABLE_EXTENSIONS.has(ext);

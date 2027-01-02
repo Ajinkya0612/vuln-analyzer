@@ -56,6 +56,14 @@ export const DEFAULT_CONFIG = {
   fix: false,
   dryRun: false,
   autoFixVersions: false,
+  cyberflow: false,
+  checkLicenses: false,
+  importNexus: undefined,
+  importCyberflow: undefined,
+  nexusUrl: undefined,
+  nexusRepo: undefined,
+  deniedLicenses: undefined,
+  warningLicenses: undefined,
 };
 
 export function normalizeSeverity(value, fallback = 'medium') {
@@ -166,6 +174,26 @@ export function parseArgs(argv) {
       args.dryRun = true;
     } else if (token === '--auto-fix-versions') {
       args.autoFixVersions = true;
+    } else if (token === '--cyberflow') {
+      args.cyberflow = true;
+    } else if (token === '--check-licenses') {
+      args.checkLicenses = true;
+    } else if (token === '--import-nexus') {
+      args.importNexus = argv[++i];
+    } else if (token.startsWith('--import-nexus=')) {
+      args.importNexus = token.slice('--import-nexus='.length);
+    } else if (token === '--import-cyberflow') {
+      args.importCyberflow = argv[++i];
+    } else if (token.startsWith('--import-cyberflow=')) {
+      args.importCyberflow = token.slice('--import-cyberflow='.length);
+    } else if (token === '--nexus-url') {
+      args.nexusUrl = argv[++i];
+    } else if (token.startsWith('--nexus-url=')) {
+      args.nexusUrl = token.slice('--nexus-url='.length);
+    } else if (token === '--nexus-repo') {
+      args.nexusRepo = argv[++i];
+    } else if (token.startsWith('--nexus-repo=')) {
+      args.nexusRepo = token.slice('--nexus-repo='.length);
     } else if (token === '--exec') {
       args.exec = [argv[++i]];
     } else if (token.startsWith('--exec=')) {
@@ -225,7 +253,7 @@ export function resolveConfig(cliArgs = {}) {
         .filter(Boolean);
 
   const format = String(cliArgs.format ?? fileCfg.format ?? DEFAULT_CONFIG.format).toLowerCase();
-  const validFormats = ['terminal', 'json', 'sarif', 'markdown', 'junit'];
+  const validFormats = ['terminal', 'json', 'sarif', 'markdown', 'junit', 'cyclonedx'];
   if (!validFormats.includes(format)) {
     throw new Error(`Invalid format "${format}". Expected one of: ${validFormats.join(', ')}`);
   }
@@ -275,5 +303,13 @@ export function resolveConfig(cliArgs = {}) {
     fix: Boolean(cliArgs.fix ?? fileCfg.fix ?? false),
     dryRun: Boolean(cliArgs.dryRun ?? false),
     autoFixVersions: Boolean(cliArgs.autoFixVersions ?? fileCfg.autoFixVersions ?? false),
+    cyberflow: Boolean(cliArgs.cyberflow ?? fileCfg.cyberflow ?? false),
+    checkLicenses: Boolean(cliArgs.checkLicenses ?? fileCfg.checkLicenses ?? false),
+    importNexus: cliArgs.importNexus ?? fileCfg.importNexus,
+    importCyberflow: cliArgs.importCyberflow ?? fileCfg.importCyberflow,
+    nexusUrl: cliArgs.nexusUrl ?? fileCfg.nexusUrl ?? process.env.NEXUS_URL,
+    nexusRepo: cliArgs.nexusRepo ?? fileCfg.nexusRepo ?? process.env.NEXUS_REPO,
+    deniedLicenses: Array.isArray(fileCfg.deniedLicenses) ? fileCfg.deniedLicenses : undefined,
+    warningLicenses: Array.isArray(fileCfg.warningLicenses) ? fileCfg.warningLicenses : undefined,
   };
 }
