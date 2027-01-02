@@ -57,6 +57,8 @@ export const DEFAULT_CONFIG = {
   dryRun: false,
   autoFixVersions: false,
   cyberflow: false,
+  ubuntu: false,
+  ubuntuHost: false,
   checkLicenses: false,
   importNexus: undefined,
   importCyberflow: undefined,
@@ -176,6 +178,11 @@ export function parseArgs(argv) {
       args.autoFixVersions = true;
     } else if (token === '--cyberflow') {
       args.cyberflow = true;
+    } else if (token === '--ubuntu') {
+      args.ubuntu = true;
+    } else if (token === '--ubuntu-host') {
+      args.ubuntu = true;
+      args.ubuntuHost = true;
     } else if (token === '--check-licenses') {
       args.checkLicenses = true;
     } else if (token === '--import-nexus') {
@@ -304,6 +311,8 @@ export function resolveConfig(cliArgs = {}) {
     dryRun: Boolean(cliArgs.dryRun ?? false),
     autoFixVersions: Boolean(cliArgs.autoFixVersions ?? fileCfg.autoFixVersions ?? false),
     cyberflow: Boolean(cliArgs.cyberflow ?? fileCfg.cyberflow ?? false),
+    ubuntu: Boolean(cliArgs.ubuntu ?? fileCfg.ubuntu ?? false),
+    ubuntuHost: Boolean(cliArgs.ubuntuHost ?? fileCfg.ubuntuHost ?? false),
     checkLicenses: Boolean(cliArgs.checkLicenses ?? fileCfg.checkLicenses ?? false),
     importNexus: cliArgs.importNexus ?? fileCfg.importNexus,
     importCyberflow: cliArgs.importCyberflow ?? fileCfg.importCyberflow,

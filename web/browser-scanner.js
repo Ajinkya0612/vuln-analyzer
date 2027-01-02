@@ -1,8 +1,9 @@
 import { SAST_RULES } from './rules/sast-rules.js';
 import { CYBERFLOW_RULES } from './rules/cyberflow-rules.js';
+import { UBUNTU_RULES } from './rules/ubuntu-rules.js';
 import { compareVersions, matchOfflineAdvisories } from './rules/sca-advisories.js';
 
-const ALL_STATIC_RULES = [...SAST_RULES, ...CYBERFLOW_RULES];
+const ALL_STATIC_RULES = [...SAST_RULES, ...CYBERFLOW_RULES, ...UBUNTU_RULES];
 
 export const TOOL_NAME = 'vuln-analyzer';
 export const TOOL_VERSION = '1.0.0';
@@ -133,6 +134,8 @@ function isLikelyPlaceholder(value) {
 
 export function classifyFile(filename, content = '') {
   const base = String(filename || '').toLowerCase().split(/[\\/]/).pop();
+  if (/^dockerfile(\..+)?$/i.test(base) || base === 'containerfile') return 'dockerfile';
+  if (base.endsWith('.sh') || base.endsWith('.bash') || base === 'sshd_config' || base === 'sources.list') return 'shell';
   if (base === 'pom.xml' || (base.endsWith('.xml') && /<dependencies>/.test(content))) return 'pom';
   if (base === 'build.gradle' || base === 'build.gradle.kts' || base.endsWith('.gradle') || base.endsWith('.kts')) {
     return 'gradle';
@@ -151,6 +154,8 @@ export function classifyFile(filename, content = '') {
   if (/\bdependencies\s*\{[\s\S]*(?:implementation|api|runtimeOnly)\s*[("']/.test(content)) return 'gradle';
   if (/\bfun\s+[a-zA-Z0-9_]+\s*\(|\boverride\s+fun\b|\bval\s+\w+/.test(content)) return 'kotlin';
   if (/^\s*(?:package|public\s+class|import\s+java\.)/m.test(content)) return 'java';
+  if (/^\s*FROM\s+[^\s]+/im.test(content)) return 'dockerfile';
+  if (/^#!\/(?:usr\/bin\/env\s+)?(?:ba)?sh|\bapt-get\s+install\b/im.test(content)) return 'shell';
   if (/^\s*[a-zA-Z0-9_.-]+\s*:\s*/m.test(content) && !content.includes(';')) return 'yaml';
   return 'java';
 }
@@ -167,7 +172,7 @@ function isCommentLine(line, lang) {
   if (lang === 'java' || lang === 'kotlin' || lang === 'gradle') {
     return t.startsWith('//') || t.startsWith('/*') || t.startsWith('*') || t.startsWith('*/');
   }
-  if (lang === 'yaml' || lang === 'properties' || lang === 'toml') {
+  if (lang === 'yaml' || lang === 'properties' || lang === 'toml' || lang === 'dockerfile' || lang === 'shell') {
     return t.startsWith('#') || t.startsWith('!');
   }
   if (lang === 'xml') return t.startsWith('<!--');
@@ -413,7 +418,11 @@ export async function scanFilesInBrowser(fileItems, { online = false } = {}) {
           description: rule.description,
           severity: rule.severity,
           category: 'sast',
-          engine: rule.id.startsWith('CF-') ? 'cyberflow-rules' : 'builtin-sast',
+          engine: rule.id.startsWith('UBUNTU-')
+            ? 'ubuntu-rules'
+            : rule.id.startsWith('CF-')
+              ? 'cyberflow-rules'
+              : 'builtin-sast',
           file: item.name,
           line: i + 1,
           snippet: lines[i].trim().slice(0, 220),

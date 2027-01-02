@@ -24,10 +24,13 @@ const PRIORITY_FILES = new Set([
   'application.yaml',
   'application.properties',
   'androidmanifest.xml',
+  'dockerfile',
+  'sshd_config',
+  'sources.list',
   '.env',
 ]);
 
-const SCANNABLE_EXTS = ['.java', '.kt', '.kts', '.gradle', '.xml', '.yml', '.yaml', '.properties', '.toml'];
+const SCANNABLE_EXTS = ['.java', '.kt', '.kts', '.gradle', '.xml', '.yml', '.yaml', '.properties', '.toml', '.sh', '.bash'];
 
 /**
  * Parses:
@@ -114,7 +117,7 @@ export function filterScannableTree(treeEntries, { subpath = '', includeTests = 
     if (!includeTests && isTestPath(lower)) continue;
 
     const base = lower.split('/').pop();
-    const isPriority = PRIORITY_FILES.has(base) || base.startsWith('.env.');
+    const isPriority = PRIORITY_FILES.has(base) || base.startsWith('.env.') || /^dockerfile(\..+)?$/.test(base);
     const isScannable = isPriority || SCANNABLE_EXTS.some((ext) => lower.endsWith(ext));
     if (!isScannable) continue;
 

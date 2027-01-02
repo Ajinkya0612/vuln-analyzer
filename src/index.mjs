@@ -10,6 +10,7 @@ import { runScaEngine } from './engines/sca.mjs';
 import { applyDependencyFixes } from './engines/sca-fixer.mjs';
 import { runCyberflowRulePack, importCyberflowReport, computeCyberflowSummary } from './engines/cyberflow.mjs';
 import { runLicenseChecks, runTransitiveSca, importNexusIqReport } from './engines/nexus.mjs';
+import { runUbuntuRulePack, runUbuntuHostScan } from './engines/ubuntu.mjs';
 import { runExternalScanners } from './engines/orchestrator.mjs';
 import { runAiReview } from './engines/ai-review.mjs';
 import { formatTerminal } from './reporters/terminal.mjs';
@@ -111,6 +112,12 @@ export async function runScan(rawOptions = {}) {
   const wantSca = wantBuiltin || config.scanners.includes('sca') || config.scanners.includes('nexus');
   const wantCyberflow =
     config.cyberflow || config.scanners.includes('cyberflow') || config.scanners.includes('all');
+  const wantUbuntu =
+    config.ubuntu ||
+    config.ubuntuHost ||
+    config.cyberflow ||
+    config.scanners.includes('ubuntu') ||
+    config.scanners.includes('all');
   const wantNexus =
     config.checkLicenses ||
     config.cyberflow ||
@@ -139,6 +146,21 @@ export async function runScan(rawOptions = {}) {
   if (wantCyberflow) {
     allFindings.push(...runCyberflowRulePack(files, config));
     enginesRun.push('cyberflow-rules');
+  }
+
+  // Ubuntu / Debian Dockerfile, APT, SSH, firewall & shell script checks (+ optional live host scan)
+  if (wantUbuntu) {
+    allFindings.push(...runUbuntuRulePack(files, config));
+    enginesRun.push('ubuntu-rules');
+    if (config.ubuntuHost || config.scanners.includes('ubuntu-host')) {
+      const hostRes = runUbuntuHostScan();
+      if (hostRes.hostInfo.skippedReason) {
+        enginesSkipped.push({ engine: 'ubuntu-host', reason: hostRes.hostInfo.skippedReason });
+      } else {
+        allFindings.push(...hostRes.findings);
+        enginesRun.push('ubuntu-host');
+      }
+    }
   }
 
   // Nexus policy checks (OSS licenses + transitive dependency trees)

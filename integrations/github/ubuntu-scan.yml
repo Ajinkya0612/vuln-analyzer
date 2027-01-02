@@ -1,0 +1,41 @@
+name: Ubuntu Host & Container Security Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 2 * * 1' # Weekly Ubuntu & container scan
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  ubuntu-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run vuln-analyzer Ubuntu & Cyberflow scan
+        run: |
+          node ./bin/vuln-analyzer.mjs . \
+            --ubuntu \
+            --cyberflow \
+            --online \
+            --format sarif \
+            --output ubuntu-vuln.sarif \
+            --fail-on high
+
+      - name: Upload SARIF to GitHub Security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ubuntu-vuln.sarif

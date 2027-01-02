@@ -149,6 +149,16 @@ app:
   safe-secret: \${APP_API_SECRET}
 `,
   },
+  ubuntu: {
+    name: 'Dockerfile',
+    kind: 'dockerfile',
+    content: `FROM ubuntu:20.04
+USER root
+RUN apt-get update && apt-get install -y --allow-unauthenticated curl
+RUN curl -fsSL https://example.com/setup.sh | bash
+RUN chmod 777 /opt/app
+`,
+  },
 };
 
 const els = {

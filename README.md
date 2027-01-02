@@ -67,6 +67,20 @@ stmt.executeQuery("SELECT * FROM users WHERE id = '" + safeConstant + "'");
 
 See [`.vuln-analyzer.example.json`](./.vuln-analyzer.example.json) for configuring `ignore`, `disabledRules`, `failOn`, `scanners`, and org-specific `customRules`.
 
+## Ubuntu / Container / Host Scans
+
+Scan Ubuntu/Debian `Dockerfile`s (EOL base images like `ubuntu:18.04`/`20.04`), APT configs, `apt-key`, `curl | sh`, `curl -k`, `chmod 777`, `USER root`, `sshd_config`, and firewall scripts — plus optional live Ubuntu host scanning (`/etc/os-release` EOL + pending `apt` security updates):
+
+```bash
+# Scan repo Dockerfiles, shell scripts, and Ubuntu configs
+node ./bin/vuln-analyzer.mjs . --ubuntu
+
+# On an Ubuntu server/CI runner, also check host OS EOL and pending apt security patches
+node ./bin/vuln-analyzer.mjs . --ubuntu-host
+```
+
+Ready-to-use GitHub Actions workflow: [`integrations/github/ubuntu-scan.yml`](./integrations/github/ubuntu-scan.yml).
+
 ## Cyberflow Scan & Sonatype Nexus Support
 
 Both **Cyberflow Scan** flows and **Sonatype Nexus** (IQ/Lifecycle/Repository) integrations are built in:

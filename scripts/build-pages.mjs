@@ -29,6 +29,10 @@ fs.copyFileSync(
   path.join(rootDir, 'src', 'engines', 'cyberflow-rules.mjs'),
   path.join(rulesOut, 'cyberflow-rules.js'),
 );
+fs.copyFileSync(
+  path.join(rootDir, 'src', 'engines', 'ubuntu-rules.mjs'),
+  path.join(rulesOut, 'ubuntu-rules.js'),
+);
 
 // Prevent Jekyll processing on GitHub Pages
 fs.writeFileSync(path.join(outDir, '.nojekyll'), '', 'utf8');

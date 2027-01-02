@@ -21,6 +21,8 @@ const TEXT_FILENAMES = new Set([
   'libs.versions.toml',
   '.env',
   'Dockerfile',
+  'sshd_config',
+  'sources.list',
 ]);
 
 const SCANNABLE_EXTENSIONS = new Set([
@@ -74,6 +76,7 @@ export function isScannableFile(filePath) {
   const base = path.basename(filePath);
   if (TEXT_FILENAMES.has(base)) return true;
   if (base.startsWith('.env.')) return true;
+  if (/^dockerfile(\..+)?$/i.test(base)) return true;
   if (/(dependency-tree|dependencies)\.txt$/i.test(base)) return true;
   const ext = path.extname(base).toLowerCase();
   if (BINARY_EXTENSIONS.has(ext)) return false;
@@ -83,6 +86,8 @@ export function isScannableFile(filePath) {
 export function classifyFile(relPath) {
   const base = path.basename(relPath).toLowerCase();
   const ext = path.extname(base);
+  if (/^dockerfile(\..+)?$/i.test(base) || base === 'containerfile') return 'dockerfile';
+  if (ext === '.sh' || ext === '.bash' || base === 'sshd_config' || base === 'sources.list') return 'shell';
   if (ext === '.java') return 'java';
   if (ext === '.kt') return 'kotlin';
   if (ext === '.kts' || base.endsWith('.gradle')) return 'gradle';

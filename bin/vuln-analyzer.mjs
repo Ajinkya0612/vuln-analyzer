@@ -17,8 +17,10 @@ Options:
   -f, --format <fmt>       Output format: terminal | json | sarif | markdown | junit | cyclonedx (default: terminal)
   -o, --output <path>      Write formatted report to file
       --fail-on <sev>      Fail (exit 1) at or above: critical | high | medium | low | info | none (default: high)
-      --scanners <list>    Comma-separated: builtin, sast, secrets, sca, cyberflow, nexus, semgrep, gitleaks, trivy, osv, auto, all
+      --scanners <list>    Comma-separated: builtin, sast, secrets, sca, cyberflow, ubuntu, nexus, semgrep, gitleaks, trivy, osv, auto, all
       --cyberflow          Run full Cyberflow staged flow (API rules + secrets + SCA/Nexus + risk grade)
+      --ubuntu             Scan Ubuntu/Debian Dockerfiles, APT, SSH, firewall & shell scripts
+      --ubuntu-host        Also run live Ubuntu host check (/etc/os-release EOL + apt security updates)
       --check-licenses     Check Maven pom.xml <licenses> against Nexus policy (deny GPL/AGPL/SSPL)
       --import-nexus <f>   Import Sonatype Nexus IQ policy evaluation JSON report
       --import-cyberflow <f> Import Cyberflow JSON or SARIF 2.1.0 scan report
