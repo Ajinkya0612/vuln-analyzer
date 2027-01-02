@@ -51,4 +51,39 @@ test('GitHub Pages bundle builds and browser scanner detects vulns + auto-fixes'
   const sarif = JSON.parse(exportSarif(res));
   assert.equal(sarif.version, '2.1.0');
   assert.ok(exportMarkdown(res).includes('JAVA-SQLI-001'));
+
+  // Test multi-repo URL parser & tree prioritizer
+  const ghModUrl = pathToFileURL(path.join(distDir, 'github-scanner.js')).href;
+  const { parseGitHubRepoUrl, filterScannableTree } = await import(ghModUrl);
+
+  const p1 = parseGitHubRepoUrl('https://github.com/spring-projects/spring-petclinic');
+  assert.equal(p1.fullName, 'spring-projects/spring-petclinic');
+  assert.equal(p1.branch, '');
+
+  const p2 = parseGitHubRepoUrl('owner/service-api', 'develop');
+  assert.equal(p2.fullName, 'owner/service-api');
+  assert.equal(p2.branch, 'develop');
+
+  const p3 = parseGitHubRepoUrl('https://github.com/org/mono/tree/main/services/auth');
+  assert.equal(p3.branch, 'main');
+  assert.equal(p3.subpath, 'services/auth');
+
+  assert.throws(() => parseGitHubRepoUrl('https://example.com/a/b'));
+
+  const filtered = filterScannableTree(
+    [
+      { type: 'blob', path: 'services/auth/src/main/java/Auth.java', size: 1200 },
+      { type: 'blob', path: 'services/auth/pom.xml', size: 800 },
+      { type: 'blob', path: 'services/auth/src/test/java/AuthTest.java', size: 500 },
+      { type: 'blob', path: 'services/other/pom.xml', size: 500 },
+      { type: 'blob', path: 'services/auth/target/App.class', size: 500 },
+      { type: 'blob', path: 'services/auth/README.md', size: 500 },
+    ],
+    { subpath: 'services/auth', includeTests: false, maxFiles: 10 },
+  );
+  // pom.xml should be prioritized ahead of .java, while test/target/other/md are excluded
+  assert.deepEqual(filtered.selected, [
+    'services/auth/pom.xml',
+    'services/auth/src/main/java/Auth.java',
+  ]);
 });

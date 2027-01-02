@@ -27,6 +27,75 @@
 
   <main class="container">
     <section class="panel input-panel">
+      <div class="source-tabs">
+        <button class="source-tab active" data-source="github">GitHub Repos</button>
+        <button class="source-tab" data-source="editor">Paste / Upload Files</button>
+      </div>
+
+      <!-- GitHub multi-repo scanner pane -->
+      <div id="paneGithub" class="source-pane">
+        <form id="addRepoForm" class="repo-form">
+          <div class="field-group">
+            <label for="repoUrl">GitHub repository URL or owner/repo</label>
+            <input id="repoUrl" type="text" placeholder="e.g. https://github.com/spring-projects/spring-petclinic or owner/repo" required />
+          </div>
+          <div class="field-group branch-field">
+            <label for="repoBranch">Branch (optional)</label>
+            <input id="repoBranch" type="text" placeholder="default" />
+          </div>
+          <button type="submit" class="btn btn-primary">+ Add &amp; Scan</button>
+        </form>
+
+        <details class="repo-options">
+          <summary>Options (Private repo token, max files, tests)</summary>
+          <div class="options-grid">
+            <div class="field-group">
+              <label for="ghToken">GitHub Token (optional — kept in browser memory only)</label>
+              <input id="ghToken" type="password" autocomplete="off" placeholder="ghp_... or github_pat_... (for private repos & higher rate limit)" />
+            </div>
+            <div class="field-group small-field">
+              <label for="maxFiles">Max files</label>
+              <select id="maxFiles">
+                <option value="40">40</option>
+                <option value="80" selected>80</option>
+                <option value="150">150</option>
+              </select>
+            </div>
+            <label class="toggle compact-toggle">
+              <input id="includeTests" type="checkbox" />
+              <span>Include test files</span>
+            </label>
+          </div>
+        </details>
+
+        <div id="repoProgressWrap" class="progress-wrap hidden">
+          <div class="progress-top">
+            <span id="repoProgressText">Fetching repository...</span>
+            <button id="cancelRepoBtn" type="button" class="btn btn-small">Cancel</button>
+          </div>
+          <div class="progress-track">
+            <div id="repoProgressBar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="watchlist-header">
+          <span class="muted">Saved Repositories</span>
+          <div class="watchlist-actions">
+            <button id="scanAllReposBtn" type="button" class="btn btn-small hidden">Scan All</button>
+            <button id="trySelfRepoBtn" type="button" class="chip">Try example repo</button>
+          </div>
+        </div>
+
+        <div id="watchlistContainer" class="watchlist"></div>
+
+        <label class="toggle">
+          <input id="onlineOsvGithub" type="checkbox" />
+          <span>Live OSV.dev CVE lookup for Maven/Gradle dependencies</span>
+        </label>
+      </div>
+
+      <!-- Paste / Upload pane -->
+      <div id="paneEditor" class="source-pane hidden">
       <div class="panel-header">
         <div class="field-group">
           <label for="fileName">File name</label>
@@ -77,6 +146,7 @@
           <button id="clearBtn" class="btn btn-ghost">Clear</button>
         </div>
         <button id="scanBtn" class="btn btn-primary">Scan for vulnerabilities</button>
+      </div>
       </div>
     </section>
 
