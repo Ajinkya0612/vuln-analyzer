@@ -19,6 +19,7 @@ function compileCustomRules(customRules = []) {
       cwe: r.cwe || [],
       owasp: r.owasp || [],
       remediation: r.remediation || 'Review and remediate per internal security policy.',
+      fixExample: r.fixExample,
       confidence: r.confidence || 'medium',
     });
   }
@@ -116,6 +117,7 @@ export function runSastEngine(files, config) {
           cwe: rule.cwe || [],
           owasp: rule.owasp || [],
           remediation: rule.remediation,
+          ...(rule.fixExample ? { fixExample: rule.fixExample } : {}),
           confidence: rule.confidence || 'medium',
           fingerprint: computeFingerprint({
             ruleId: rule.id,

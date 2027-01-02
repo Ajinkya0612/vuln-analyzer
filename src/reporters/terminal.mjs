@@ -51,6 +51,12 @@ export function formatTerminal(result, { noColor = false } = {}) {
       if (f.remediation) {
         lines.push(`  Fix      : ${f.remediation}`);
       }
+      if (f.fixExample) {
+        lines.push(`  Example  :`);
+        for (const exLine of String(f.fixExample).split(/\r?\n/)) {
+          lines.push(`    ${c(COLORS.green, exLine)}`);
+        }
+      }
       lines.push('');
     }
   }

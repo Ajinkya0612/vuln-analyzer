@@ -420,6 +420,7 @@ export async function scanFilesInBrowser(fileItems, { online = false } = {}) {
           cwe: rule.cwe || [],
           cve: [],
           remediation: rule.remediation,
+          ...(rule.fixExample ? { fixExample: rule.fixExample } : {}),
         });
       }
     }

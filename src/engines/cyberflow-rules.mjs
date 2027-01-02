@@ -16,6 +16,9 @@ export const CYBERFLOW_RULES = [
     owasp: ['API1:2023-Broken Object Level Authorization'],
     remediation:
       'Verify object ownership and authorization server-side using @PreAuthorize or explicit principal-to-resource checks.',
+    fixExample: `@PreAuthorize("hasRole('ADMIN') or #userId == authentication.principal.id")
+@DeleteMapping("/users/{userId}")
+public void deleteUser(@PathVariable Long userId) { ... }`,
   },
   {
     id: 'CF-API-002',
@@ -42,6 +45,10 @@ export const CYBERFLOW_RULES = [
     owasp: ['API2:2023-Broken Authentication'],
     remediation:
       'Default to `.anyRequest().authenticated()` and only call `permitAll()` on explicit public paths (e.g., `/health`, `/login`).',
+    fixExample: `.authorizeHttpRequests(auth -> auth
+    .requestMatchers("/api/auth/**", "/actuator/health").permitAll()
+    .anyRequest().authenticated()
+)`,
   },
   {
     id: 'CF-API-004',

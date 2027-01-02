@@ -537,6 +537,7 @@ function renderFindings() {
           ${(f.cwe || []).map((c) => `<span class="tag">${esc(c)}</span>`).join('')}
         </div>
         ${f.remediation ? `<div class="fix-text"><strong>Fix:</strong> ${esc(f.remediation)}</div>` : ''}
+        ${f.fixExample ? `<details class="fix-example" open><summary>Example fix</summary><pre>${esc(f.fixExample)}</pre></details>` : ''}
       </article>`,
     )
     .join('');

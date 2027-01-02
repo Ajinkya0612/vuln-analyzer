@@ -14,6 +14,10 @@ export const SAST_RULES = [
     confidence: 'high',
     remediation:
       'Use parameterized queries (PreparedStatement with `?` placeholders, Spring JdbcTemplate bind args, or JPA named parameters `:param`).',
+    fixExample: `// Java (PreparedStatement)
+PreparedStatement ps = conn.prepareStatement("SELECT * FROM users WHERE username = ?");
+ps.setString(1, username);
+ResultSet rs = ps.executeQuery();`,
   },
   {
     id: 'JAVA-SQLI-002',
@@ -43,6 +47,9 @@ export const SAST_RULES = [
     confidence: 'high',
     remediation:
       'Avoid invoking shells (`sh -c`). Pass executable and arguments as separate validated list elements to ProcessBuilder, and allowlist permitted inputs.',
+    fixExample: `// Avoid sh -c; pass discrete arguments directly
+List<String> cmd = List.of("/usr/bin/echo", validatedArg);
+Process process = new ProcessBuilder(cmd).start();`,
   },
   {
     id: 'JAVA-JNDI-001',
@@ -132,6 +139,10 @@ export const SAST_RULES = [
     confidence: 'high',
     remediation:
       'Remove enableDefaultTyping(). Use explicit @JsonSubTypes or a strict BasicPolymorphicTypeValidator allowlist.',
+    fixExample: `PolymorphicTypeValidator ptv = BasicPolymorphicTypeValidator.builder()
+    .allowIfSubType("com.example.dto.")
+    .build();
+mapper.activateDefaultTyping(ptv, ObjectMapper.DefaultTyping.NON_FINAL);`,
   },
   {
     id: 'JAVA-DESER-003',
@@ -146,6 +157,10 @@ export const SAST_RULES = [
     owasp: ['A08:2021-Software and Data Integrity Failures'],
     confidence: 'high',
     remediation: 'Use `new Yaml(new SafeConstructor(new LoaderOptions()))` and upgrade SnakeYAML to >= 2.0.',
+    fixExample: `import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+
+Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));`,
   },
   {
     id: 'JAVA-DESER-004',
@@ -177,6 +192,11 @@ export const SAST_RULES = [
     confidence: 'medium',
     remediation:
       'Set `http://apache.org/xml/features/disallow-doctype-decl` to `true`, disable external general/parameter entities, and set ACCESS_EXTERNAL_DTD/SCHEMA to `""`.',
+    fixExample: `DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
+dbf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+dbf.setFeature("http://xml.org/sax/features/external-general-entities", false);
+dbf.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+dbf.setExpandEntityReferences(false);`,
   },
 
   // === Filesystem & SSRF ===
@@ -241,6 +261,10 @@ export const SAST_RULES = [
     owasp: ['A02:2021-Cryptographic Failures'],
     confidence: 'high',
     remediation: 'Use authenticated encryption such as `AES/GCM/NoPadding` with a unique random 96-bit IV per message.',
+    fixExample: `byte[] iv = new byte[12];
+new SecureRandom().nextBytes(iv);
+Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+cipher.init(Cipher.ENCRYPT_MODE, secretKey, new GCMParameterSpec(128, iv));`,
   },
   {
     id: 'JAVA-CRYPTO-002',
@@ -256,6 +280,12 @@ export const SAST_RULES = [
     confidence: 'high',
     remediation:
       'Use SHA-256 or SHA-512 for digests. For passwords, use Argon2, bcrypt, or scrypt (e.g., Spring BCryptPasswordEncoder).',
+    fixExample: `// For digests:
+MessageDigest md = MessageDigest.getInstance("SHA-256");
+
+// For passwords (Spring Security):
+PasswordEncoder encoder = new BCryptPasswordEncoder();
+String hash = encoder.encode(rawPassword);`,
   },
   {
     id: 'JAVA-CRYPTO-003',
@@ -285,6 +315,8 @@ export const SAST_RULES = [
     confidence: 'high',
     remediation:
       'Load encryption keys from a KMS/vault/environment variable and generate random IVs per encryption operation with SecureRandom.',
+    fixExample: `byte[] keyBytes = Base64.getDecoder().decode(System.getenv("APP_AES_KEY_B64"));
+SecretKeySpec key = new SecretKeySpec(keyBytes, "AES");`,
   },
   {
     id: 'JAVA-TLS-001',
@@ -328,6 +360,20 @@ export const SAST_RULES = [
     confidence: 'medium',
     remediation:
       'Keep CSRF enabled for cookie-authenticated apps. Only disable CSRF for purely stateless token-based APIs (e.g., Authorization Bearer header without session cookies).',
+    fixExample: `// Option 1: Cookie / SPA / browser-session app (recommended — keep CSRF ON)
+http.csrf(csrf -> csrf
+    .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+);
+
+// Option 2: Stateless JWT / Bearer-token REST API (no session cookies)
+http
+    .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+    // vuln-analyzer-ignore: SPRING-CSRF-001
+    .csrf(AbstractHttpConfigurer::disable)
+    .authorizeHttpRequests(auth -> auth
+        .requestMatchers("/api/auth/**").permitAll()
+        .anyRequest().authenticated()
+    );`,
   },
   {
     id: 'SPRING-CORS-001',
@@ -342,6 +388,7 @@ export const SAST_RULES = [
     owasp: ['A05:2021-Security Misconfiguration'],
     confidence: 'high',
     remediation: 'Explicitly allowlist trusted origin domains instead of using `*`.',
+    fixExample: `@CrossOrigin(origins = {"https://app.example.com", "https://admin.example.com"})`,
   },
   {
     id: 'SPRING-ACTUATOR-001',
@@ -356,6 +403,11 @@ export const SAST_RULES = [
     owasp: ['A05:2021-Security Misconfiguration'],
     confidence: 'high',
     remediation: 'Expose only required endpoints (e.g., `health,info`) and protect sensitive endpoints with authentication.',
+    fixExample: `management:
+  endpoints:
+    web:
+      exposure:
+        include: "health,info"`,
   },
   {
     id: 'JAVA-REDIRECT-001',

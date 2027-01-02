@@ -347,6 +347,31 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tags { display: flex; gap: 6px; flex-wrap: wrap; }
 .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #1a243d; color: #9eb4e8; font-family: var(--mono); }
 .fix-text { font-size: 12px; color: #86efac; }
+.fix-example {
+  margin-top: 4px;
+  border-radius: 6px;
+  background: rgba(34, 197, 94, 0.08);
+  border: 1px solid rgba(34, 197, 94, 0.28);
+  padding: 6px 10px;
+}
+.fix-example summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  color: #86efac;
+  user-select: none;
+}
+.fix-example pre {
+  margin: 6px 0 2px;
+  padding: 8px;
+  border-radius: 5px;
+  background: #08120e;
+  color: #bbf7d0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-x: auto;
+}
 
 .fix-card { border-left-color: var(--ok); }
 .upgrade-item { font-family: var(--mono); font-size: 12px; color: #bbf7d0; }
