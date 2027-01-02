@@ -540,6 +540,84 @@ function renderFindings() {
     .join('');
 }
 
+function highlightInlineChange(oldLine, newLine) {
+  let start = 0;
+  const minLen = Math.min(oldLine.length, newLine.length);
+  while (start < minLen && oldLine[start] === newLine[start]) start++;
+
+  let oldEnd = oldLine.length;
+  let newEnd = newLine.length;
+  while (oldEnd > start && newEnd > start && oldLine[oldEnd - 1] === newLine[newEnd - 1]) {
+    oldEnd--;
+    newEnd--;
+  }
+
+  const oldHtml =
+    esc(oldLine.slice(0, start)) +
+    (oldEnd > start ? `<mark>${esc(oldLine.slice(start, oldEnd))}</mark>` : '') +
+    esc(oldLine.slice(oldEnd));
+
+  const newHtml =
+    esc(newLine.slice(0, start)) +
+    (newEnd > start ? `<mark>${esc(newLine.slice(start, newEnd))}</mark>` : '') +
+    esc(newLine.slice(newEnd));
+
+  return { oldHtml, newHtml };
+}
+
+function renderDiffView(original, updated, { onlyChanged = false, context = 2 } = {}) {
+  const oldLines = String(original || '').split(/\r?\n/);
+  const newLines = String(updated || '').split(/\r?\n/);
+  const maxLen = Math.max(oldLines.length, newLines.length);
+
+  const changedIdx = new Set();
+  for (let i = 0; i < maxLen; i++) {
+    if ((oldLines[i] ?? '') !== (newLines[i] ?? '')) changedIdx.add(i);
+  }
+
+  const shouldShow = (i) => {
+    if (!onlyChanged) return true;
+    for (let d = -context; d <= context; d++) {
+      if (changedIdx.has(i + d)) return true;
+    }
+    return false;
+  };
+
+  const html = [];
+  let skipping = false;
+
+  for (let i = 0; i < maxLen; i++) {
+    if (!shouldShow(i)) {
+      if (!skipping) {
+        html.push('<div class="diff-gap">...</div>');
+        skipping = true;
+      }
+      continue;
+    }
+    skipping = false;
+
+    const oldL = oldLines[i] ?? '';
+    const newL = newLines[i] ?? '';
+    const ln = i + 1;
+
+    if (oldL === newL) {
+      html.push(
+        `<div class="diff-line"><span class="diff-ln">${ln}</span><span class="diff-sig"> </span><span>${esc(newL)}</span></div>`,
+      );
+    } else {
+      const { oldHtml, newHtml } = highlightInlineChange(oldL, newL);
+      html.push(
+        `<div class="diff-line diff-del"><span class="diff-ln">${ln}</span><span class="diff-sig">-</span><span>${oldHtml}</span></div>`,
+      );
+      html.push(
+        `<div class="diff-line diff-add"><span class="diff-ln">${ln}</span><span class="diff-sig">+</span><span>${newHtml}</span></div>`,
+      );
+    }
+  }
+
+  return `<div class="diff-view">${html.join('')}</div>`;
+}
+
 function renderFixes() {
   const fixes = lastResult?.fixes || [];
   if (fixes.length === 0) {
@@ -570,14 +648,28 @@ function renderFixes() {
           <span class="loc">${fix.applied.length} upgrade(s)</span>
         </div>
         ${fix.applied.map((u) => `<div class="upgrade-item">+ ${esc(u.pkg)}: ${esc(u.from)} &rarr; <strong>${esc(u.to)}</strong></div>`).join('')}
-        <pre class="snippet">${esc(fix.updated)}</pre>
+        <div id="fixDiff-${idx}">${renderDiffView(fix.original, fix.updated, { onlyChanged: true })}</div>
         <div class="fix-actions">
+          <button class="btn btn-small" data-toggle-diff="${idx}" data-mode="changed">Show full file</button>
           <button class="btn btn-small" data-copy-fix="${idx}">Copy fixed file</button>
           <button class="btn btn-small" data-dl-fix="${idx}">Download ${esc(fix.name.split('/').pop())}</button>
         </div>
       </article>`,
       )
       .join('');
+
+  els.fixesList.querySelectorAll('button[data-toggle-diff]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.toggleDiff);
+      const fix = fixes[idx];
+      const showFull = btn.dataset.mode === 'changed';
+      btn.dataset.mode = showFull ? 'full' : 'changed';
+      btn.textContent = showFull ? 'Show changes only' : 'Show full file';
+      document.getElementById(`fixDiff-${idx}`).innerHTML = renderDiffView(fix.original, fix.updated, {
+        onlyChanged: !showFull,
+      });
+    });
+  });
 
   const createPrBtn = document.getElementById('createPrBtn');
   if (createPrBtn) {
