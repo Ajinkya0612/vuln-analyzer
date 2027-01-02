@@ -1,0 +1,49 @@
+name: Auto-Fix Vulnerable Dependency Versions
+
+on:
+  schedule:
+    - cron: '0 4 * * 1' # Weekly check
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-bump:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Auto-fix version-only vulnerabilities
+        run: |
+          node ./bin/vuln-analyzer.mjs . \
+            --online \
+            --auto-fix-versions \
+            --fail-on none
+
+      - name: Create PR if versions were updated
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No version-only vulnerabilities needed auto-fixing."
+            exit 0
+          fi
+          BRANCH="vuln-analyzer/auto-fix-$(date +%Y%m%d%H%M)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -A
+          git commit -m "chore(security): auto-bump vulnerable dependency versions"
+          git push origin "$BRANCH"
+          gh pr create \
+            --title "chore(security): auto-bump vulnerable dependency versions" \
+            --body "Automatically applied by \`vuln-analyzer --auto-fix-versions\`. No manual version changes required." \
+            --head "$BRANCH"
+        env:
+          GH_TOKEN: ${{ github.token }}

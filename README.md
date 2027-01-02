@@ -78,9 +78,14 @@ node ./bin/vuln-analyzer.mjs . --dry-run
 # Apply upgrades to patched versions (never downgrades)
 node ./bin/vuln-analyzer.mjs . --fix
 
+# Silently bump version-only vulns and omit them from failing findings (only code/secret issues still fail CI)
+node ./bin/vuln-analyzer.mjs . --auto-fix-versions --fail-on high
+
 # Combine with live OSV.dev advisories for latest fixed versions
-node ./bin/vuln-analyzer.mjs . --online --fix
+node ./bin/vuln-analyzer.mjs . --online --auto-fix-versions
 ```
+
+For automated weekly PRs that bump vulnerable versions with zero manual work, copy [`integrations/github/auto-bump-deps.yml`](./integrations/github/auto-bump-deps.yml) into your repo's `.github/workflows/`.
 
 > Note: `gradle.lockfile` is intentionally skipped — regenerate lockfiles with `./gradlew dependencies --write-locks` after upgrading.
 

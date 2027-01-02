@@ -116,3 +116,21 @@ test('--fix upgrades Maven, Gradle, and TOML dependencies and eliminates SCA fin
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('--auto-fix-versions bumps versions silently, omits resolved SCA findings, and exits 0', () => {
+  const dir = makeTempProject();
+  try {
+    const res = spawnSync(
+      process.execPath,
+      [cli, dir, '--auto-fix-versions', '--scanners', 'sca', '--format', 'json', '--fail-on', 'high'],
+      { encoding: 'utf8' },
+    );
+    assert.equal(res.status, 0);
+    const parsed = JSON.parse(res.stdout);
+    assert.equal(parsed.summary.total, 0);
+    assert.equal(parsed.fixes.applied.length, 5);
+    assert.ok(fs.readFileSync(path.join(dir, 'pom.xml'), 'utf8').includes('<log4j.version>2.17.1</log4j.version>'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

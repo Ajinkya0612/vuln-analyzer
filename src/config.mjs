@@ -55,6 +55,7 @@ export const DEFAULT_CONFIG = {
   exec: undefined,
   fix: false,
   dryRun: false,
+  autoFixVersions: false,
 };
 
 export function normalizeSeverity(value, fallback = 'medium') {
@@ -163,6 +164,8 @@ export function parseArgs(argv) {
       args.fix = true;
     } else if (token === '--dry-run') {
       args.dryRun = true;
+    } else if (token === '--auto-fix-versions') {
+      args.autoFixVersions = true;
     } else if (token === '--exec') {
       args.exec = [argv[++i]];
     } else if (token.startsWith('--exec=')) {
@@ -271,5 +274,6 @@ export function resolveConfig(cliArgs = {}) {
     exec: cliArgs.exec ?? fileCfg.exec,
     fix: Boolean(cliArgs.fix ?? fileCfg.fix ?? false),
     dryRun: Boolean(cliArgs.dryRun ?? false),
+    autoFixVersions: Boolean(cliArgs.autoFixVersions ?? fileCfg.autoFixVersions ?? false),
   };
 }

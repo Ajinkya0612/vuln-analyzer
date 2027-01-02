@@ -53,7 +53,13 @@ export async function runScan(rawOptions = {}) {
 
   // Fast cache check for local --pre-start restarts when nothing changed
   const canUseCache = Boolean(
-    config.useCache && !config.online && !config.aiReview && !config.writeBaseline && !config.fix && !config.dryRun,
+    config.useCache &&
+      !config.online &&
+      !config.aiReview &&
+      !config.writeBaseline &&
+      !config.fix &&
+      !config.dryRun &&
+      !config.autoFixVersions,
   );
   let cacheDigest;
   if (canUseCache) {
@@ -145,12 +151,26 @@ export async function runScan(rawOptions = {}) {
     writeBaseline(outPath, findings);
   }
 
-  // Optional dependency auto-fix / dry-run upgrade
+  // Optional dependency auto-fix / dry-run upgrade / silent auto-fix-versions
   let remediationResult = null;
-  if (config.fix || config.dryRun) {
-    remediationResult = applyDependencyFixes(rootDir, findings, {
-      dryRun: Boolean(config.dryRun),
-    });
+  if (config.fix || config.dryRun || config.autoFixVersions) {
+    const dryRun = Boolean(config.dryRun && !config.autoFixVersions);
+    remediationResult = applyDependencyFixes(rootDir, findings, { dryRun });
+
+    // In autoFixVersions mode, drop findings that were cleanly resolved by bumping versions
+    // so developers aren't nagged for version-only issues.
+    if (config.autoFixVersions && !dryRun && remediationResult.applied.length > 0) {
+      const resolvedKeys = new Set();
+      for (const a of remediationResult.applied) {
+        resolvedKeys.add(`${a.file}|${a.pkg}`);
+      }
+      findings = findings.filter((f) => {
+        if (f.category !== 'sca') return true;
+        const pkg = f.metadata?.package;
+        if (!pkg) return true;
+        return !resolvedKeys.has(`${f.file}|${pkg}`);
+      });
+    }
   }
 
   // Optional baseline filtering

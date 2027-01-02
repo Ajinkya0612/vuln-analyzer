@@ -35,6 +35,7 @@ Options:
       --interactive        Prompt [y/N] to override pre-start block in interactive terminals
       --cache / --no-cache Toggle mtime/size scan cache (auto-enabled by --pre-start)
       --fix                Auto-upgrade vulnerable Maven/Gradle/TOML dependencies to patched versions
+      --auto-fix-versions  Automatically bump version-only vulns and omit them from failing findings
       --dry-run            Preview dependency version upgrades without modifying files
       --no-color           Disable ANSI colors in terminal output
   -q, --quiet              Suppress stdout report when --output is set
@@ -85,7 +86,11 @@ async function main() {
   }
 
   if (result.fixes) {
-    const label = result.fixes.dryRun ? 'Planned upgrades (--dry-run)' : 'Applied dependency upgrades (--fix)';
+    const label = result.fixes.dryRun
+      ? 'Planned upgrades (--dry-run)'
+      : config.autoFixVersions
+        ? 'Auto-fixed version-only vulnerabilities (--auto-fix-versions)'
+        : 'Applied dependency upgrades (--fix)';
     const lines = [`\n${label}:`];
     if (result.fixes.applied.length === 0) {
       lines.push('  (no auto-fixable dependency upgrades found)');

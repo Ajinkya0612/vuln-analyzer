@@ -2,6 +2,7 @@ import { scanFilesInBrowser, exportSarif, exportMarkdown } from './browser-scann
 import {
   parseGitHubRepoUrl,
   fetchGitHubRepoFiles,
+  createAutoFixPullRequest,
   loadWatchlist,
   saveWatchlist,
 } from './github-scanner.js';
@@ -170,6 +171,7 @@ const els = {
   maxFiles: document.getElementById('maxFiles'),
   includeTests: document.getElementById('includeTests'),
   onlineOsvGithub: document.getElementById('onlineOsvGithub'),
+  autoFixHide: document.getElementById('autoFixHide'),
   repoProgressWrap: document.getElementById('repoProgressWrap'),
   repoProgressText: document.getElementById('repoProgressText'),
   repoProgressBar: document.getElementById('repoProgressBar'),
@@ -234,7 +236,7 @@ function displayResult(result, label) {
   els.countMedium.textContent = s.bySeverity.medium;
   els.countLow.textContent = s.bySeverity.low;
   els.countTotal.textContent = s.total;
-  els.metaLine.textContent = `${label ? `${label} · ` : ''}Scanned ${s.filesScanned} file(s) and ${s.dependenciesScanned} dependency declaration(s) in ${s.durationMs}ms.`;
+  els.metaLine.textContent = `${label ? `${label} · ` : ''}Scanned ${s.filesScanned} file(s) and ${s.dependenciesScanned} dependency declaration(s) in ${s.durationMs}ms.${result.autoFixedCount ? ` (${result.autoFixedCount} version-only finding(s) queued in Auto-Fix tab)` : ''}`;
 
   if (result.warnings?.length > 0) {
     els.warningBanner.textContent = result.warnings.join(' ');
@@ -365,6 +367,30 @@ async function scanWatchlistRepo(index) {
       online: els.onlineOsvGithub.checked,
     });
     result.warnings = [...fetched.warnings, ...(result.warnings || [])];
+    // Preserve repo-relative paths for direct GitHub PR commits
+    const relMap = new Map(fetched.files.map((f) => [f.name, f.relPath]));
+    result.fixes = (result.fixes || []).map((fx) => ({ ...fx, relPath: relMap.get(fx.name) || fx.name }));
+    result.repoInfo = { ...repo, branch: fetched.branch };
+
+    // If auto-handle version-only fixes is checked, omit auto-fixable SCA items from manual Findings
+    if (els.autoFixHide?.checked && result.fixes.length > 0) {
+      const resolved = new Set();
+      for (const fx of result.fixes) {
+        for (const u of fx.applied) resolved.add(`${fx.name}|${u.pkg}`);
+      }
+      const manualFindings = result.findings.filter((f) => {
+        if (f.category !== 'sca') return true;
+        return !resolved.has(`${f.file}|${f.metadata?.package}`);
+      });
+      const autoFixedCount = result.findings.length - manualFindings.length;
+      if (autoFixedCount > 0) {
+        result.autoFixedCount = autoFixedCount;
+        result.findings = manualFindings;
+        const bySeverity = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+        for (const f of manualFindings) bySeverity[f.severity] = (bySeverity[f.severity] || 0) + 1;
+        result.summary = { ...result.summary, total: manualFindings.length, bySeverity };
+      }
+    }
 
     const key = repoKey(repo);
     repo.lastError = null;
@@ -526,9 +552,18 @@ function renderFixes() {
   els.fixBadge.textContent = String(totalUpgrades);
   els.fixBadge.classList.remove('hidden');
 
-  els.fixesList.innerHTML = fixes
-    .map(
-      (fix, idx) => `
+  const prHeader = lastResult?.repoInfo
+    ? `<div class="card fix-card" style="flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+        <span class="muted"><strong>${totalUpgrades}</strong> version-only upgrade(s) ready for <code>${esc(lastResult.repoInfo.fullName)}</code></span>
+        <button id="createPrBtn" class="btn btn-primary btn-small">Auto-Fix &amp; Open PR on GitHub</button>
+      </div>`
+    : '';
+
+  els.fixesList.innerHTML =
+    prHeader +
+    fixes
+      .map(
+        (fix, idx) => `
       <article class="card fix-card">
         <div class="card-top">
           <span class="rule-id">${esc(fix.name)}</span>
@@ -541,8 +576,26 @@ function renderFixes() {
           <button class="btn btn-small" data-dl-fix="${idx}">Download ${esc(fix.name.split('/').pop())}</button>
         </div>
       </article>`,
-    )
-    .join('');
+      )
+      .join('');
+
+  const createPrBtn = document.getElementById('createPrBtn');
+  if (createPrBtn) {
+    createPrBtn.addEventListener('click', async () => {
+      createPrBtn.disabled = true;
+      createPrBtn.textContent = 'Opening PR...';
+      try {
+        const pr = await createAutoFixPullRequest(lastResult.repoInfo, fixes, els.ghToken.value);
+        els.warningBanner.innerHTML = `Auto-fix Pull Request created: <a href="${esc(pr.prUrl)}" target="_blank" rel="noopener" style="color:#86efac;font-weight:600;">PR #${pr.prNumber} (${esc(pr.branch)})</a>`;
+        els.warningBanner.classList.remove('hidden');
+        createPrBtn.textContent = `Opened PR #${pr.prNumber}`;
+      } catch (err) {
+        showError(err.message);
+        createPrBtn.disabled = false;
+        createPrBtn.textContent = 'Auto-Fix & Open PR on GitHub';
+      }
+    });
+  }
 
   els.fixesList.querySelectorAll('button[data-copy-fix]').forEach((btn) => {
     btn.addEventListener('click', async () => {
