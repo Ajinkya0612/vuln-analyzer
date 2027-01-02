@@ -15,6 +15,7 @@
   "scripts": {
     "start": "node ./bin/vuln-analyzer.mjs",
     "test": "node --test",
+    "build:pages": "node ./scripts/build-pages.mjs",
     "scan:example": "node ./bin/vuln-analyzer.mjs ./examples/vulnerable-java-kotlin-app --format terminal"
   },
   "keywords": [

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>vuln-analyzer — Java/Kotlin Security Scanner</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">&#128737;</div>
+      <div>
+        <h1>vuln-analyzer</h1>
+        <p class="subtitle">Java &amp; Kotlin SAST · SCA · Secrets · Auto-Fix — runs 100% in your browser</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="privacy-badge" title="Files and code are scanned locally in your browser unless Live OSV is toggled on">
+        Local-only analysis
+      </span>
+      <a class="btn btn-ghost" href="https://github.com/Ajinkya0612/vuln-analyzer" target="_blank" rel="noopener">
+        GitHub &rarr;
+      </a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="panel input-panel">
+      <div class="panel-header">
+        <div class="field-group">
+          <label for="fileName">File name</label>
+          <input id="fileName" type="text" value="UserController.java" placeholder="e.g. pom.xml, build.gradle.kts, App.kt" />
+        </div>
+        <div class="field-group">
+          <label for="fileKind">Mode</label>
+          <select id="fileKind">
+            <option value="auto">Auto-detect</option>
+            <option value="java">Java</option>
+            <option value="kotlin">Kotlin</option>
+            <option value="pom">Maven pom.xml</option>
+            <option value="gradle">Gradle (.gradle / .kts)</option>
+            <option value="toml">libs.versions.toml</option>
+            <option value="yaml">YAML / Spring config</option>
+            <option value="properties">.properties / .env</option>
+          </select>
+        </div>
+        <label class="toggle">
+          <input id="onlineOsv" type="checkbox" />
+          <span>Live OSV.dev CVE lookup</span>
+        </label>
+      </div>
+
+      <div class="samples">
+        <span class="muted">Try sample:</span>
+        <button class="chip" data-sample="java">Java SAST</button>
+        <button class="chip" data-sample="kotlin">Kotlin SAST</button>
+        <button class="chip" data-sample="pom">Maven pom.xml</button>
+        <button class="chip" data-sample="gradle">Gradle KTS</button>
+        <button class="chip" data-sample="toml">libs.versions.toml</button>
+        <button class="chip" data-sample="yaml">application.yml</button>
+      </div>
+
+      <div id="dropZone" class="dropzone">
+        <textarea id="codeInput" spellcheck="false" placeholder="Paste Java, Kotlin, pom.xml, build.gradle.kts, libs.versions.toml, or application.yml here — or drag &amp; drop files..."></textarea>
+        <div class="drop-overlay">Drop files to scan locally</div>
+      </div>
+
+      <div id="uploadedList" class="uploaded-list hidden"></div>
+
+      <div class="action-bar">
+        <div class="left-actions">
+          <label class="btn btn-secondary">
+            Upload files
+            <input id="fileUpload" type="file" multiple hidden />
+          </label>
+          <button id="clearBtn" class="btn btn-ghost">Clear</button>
+        </div>
+        <button id="scanBtn" class="btn btn-primary">Scan for vulnerabilities</button>
+      </div>
+    </section>
+
+    <section class="panel results-panel">
+      <div class="summary-grid">
+        <div class="stat stat-critical"><span class="stat-label">Critical</span><strong id="countCritical">0</strong></div>
+        <div class="stat stat-high"><span class="stat-label">High</span><strong id="countHigh">0</strong></div>
+        <div class="stat stat-medium"><span class="stat-label">Medium</span><strong id="countMedium">0</strong></div>
+        <div class="stat stat-low"><span class="stat-label">Low</span><strong id="countLow">0</strong></div>
+        <div class="stat stat-total"><span class="stat-label">Total</span><strong id="countTotal">0</strong></div>
+      </div>
+
+      <div id="metaLine" class="meta-line muted">Paste code or pick a sample above, then click <strong>Scan</strong>.</div>
+      <div id="warningBanner" class="warning-banner hidden"></div>
+
+      <div class="tabs-bar">
+        <div class="tabs">
+          <button class="tab active" data-tab="findings">Findings</button>
+          <button class="tab" data-tab="fixes">Auto-Fix Upgrades <span id="fixBadge" class="badge hidden">0</span></button>
+        </div>
+        <div class="exports">
+          <button id="exportJson" class="btn btn-small" disabled>JSON</button>
+          <button id="exportSarif" class="btn btn-small" disabled>SARIF</button>
+          <button id="exportMd" class="btn btn-small" disabled>Markdown</button>
+        </div>
+      </div>
+
+      <div id="tabFindings">
+        <div class="filters">
+          <input id="searchInput" type="search" placeholder="Filter by rule, CWE/CVE, file, or text..." />
+          <select id="severityFilter">
+            <option value="all">All severities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <select id="categoryFilter">
+            <option value="all">All categories</option>
+            <option value="sast">SAST</option>
+            <option value="sca">SCA (Deps)</option>
+            <option value="secret">Secrets</option>
+          </select>
+        </div>
+        <div id="findingsList" class="findings-list"></div>
+      </div>
+
+      <div id="tabFixes" class="hidden">
+        <div id="fixesList" class="fixes-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>CLI + Pre-Start Guard + CI/CD templates included in the repository · Zero-dependency MIT License</span>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

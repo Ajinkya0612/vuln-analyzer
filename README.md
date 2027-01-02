@@ -1,6 +1,14 @@
 # vuln-analyzer
 
-Zero-dependency **Java / Kotlin** vulnerability analyzer built for easy integration across work repositories and CI/CD pipelines.
+Zero-dependency **Java / Kotlin** vulnerability analyzer built for easy integration across work repositories, CI/CD pipelines, and a free browser-based Web UI on GitHub Pages.
+
+## Live Web UI (GitHub Pages — Free, Zero Backend)
+
+This repo includes a static browser UI in [`web/`](./web) that reuses the same SAST, secrets, Maven/Gradle/TOML SCA, and auto-fix rules **100% locally in your browser** (optional Live OSV.dev toggle queries `api.osv.dev` directly).
+
+- **Live URL (after enabling Pages):** `https://ajinkya0612.github.io/vuln-analyzer/`
+- **One-time setup:** In GitHub → **Settings → Pages → Build and deployment**, set **Source** to **GitHub Actions**. Every push to `main` automatically deploys via [`.github/workflows/pages.yml`](./.github/workflows/pages.yml).
+- **Build locally:** `npm run build:pages` (outputs to `dist-pages/`).
 
 ## What It Checks
 
